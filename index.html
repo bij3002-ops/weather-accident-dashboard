@@ -31,9 +31,9 @@
   .band a:hover { background: rgba(255, 255, 255, 0.12); }
   @media (max-width: 720px) { .band .in { flex-direction: column; gap: 8px; } .band a { position: static; } }
 
-  main { max-width: 1440px; margin: 0 auto; padding-block: 22px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "donut banner kpi" "bars map kpi" "trendA trendA trendB"; }
-  @media (max-width: 1180px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "banner banner" "donut kpi" "bars kpi" "map map" "trendA trendA" "trendB trendB"; } }
-  @media (max-width: 720px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "kpi" "donut" "bars" "map" "trendA" "trendB"; } }
+  main { max-width: 1440px; margin: 0 auto; padding-block: 22px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "check check check" "donut banner kpi" "bars map kpi" "trendA trendA trendB"; }
+  @media (max-width: 1180px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "check check" "banner banner" "donut kpi" "bars kpi" "map map" "trendA trendA" "trendB trendB"; } }
+  @media (max-width: 720px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "check" "banner" "kpi" "donut" "bars" "map" "trendA" "trendB"; } }
   .card { background: var(--card); border-radius: var(--r); box-shadow: 0 1px 3px rgba(20, 40, 60, 0.08), 0 4px 14px rgba(20, 40, 60, 0.05); padding: 16px 18px 18px; min-width: 0; position: relative; }
   .card h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
   .card h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--ink); flex: none; }
@@ -50,6 +50,46 @@
   .tip b { display: block; }
   .fail { color: #b3261e; font-size: 13px; }
 
+  /* condition → safety check */
+  #check { grid-area: check; }
+  .ck { display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 2.2fr); gap: 22px; margin-top: 8px; }
+  @media (max-width: 900px) { .ck { grid-template-columns: minmax(0, 1fr); } }
+  .ck-in { display: flex; flex-direction: column; gap: 14px; background: #f5f8fa; border-radius: var(--r); padding: 14px 16px; }
+  .rng { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+  .rng b { justify-self: end; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .rng input { grid-column: 1 / 3; width: 100%; accent-color: var(--teal-700); }
+  .wx-pick { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pills button { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  .pills button[aria-pressed="true"] { background: var(--teal-700); border-color: var(--teal-700); color: #fff; }
+  .pills button small { opacity: 0.75; margin-left: 3px; }
+  .pills button:focus-visible, .rng input:focus-visible { outline: 2px solid var(--teal-900); outline-offset: 2px; }
+  .derived { display: flex; flex-wrap: wrap; gap: 6px; }
+  .derived span { font-size: 12px; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; color: var(--ink); }
+  .derived span em { font-style: normal; color: var(--muted); margin-right: 4px; }
+  .ck-out { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .ck-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--r); color: #fff; }
+  .ck-status .lv { font-size: 20px; font-weight: 700; }
+  .ck-status .why { font-size: 13px; opacity: 0.95; line-height: 1.5; }
+  .ck-status.critical { background: linear-gradient(135deg, #d84a3f, #ec7a62); }
+  .ck-status.warn { background: linear-gradient(135deg, #dc7f26, #f0ac5c); }
+  .ck-status.normal { background: linear-gradient(135deg, #0c8a83, #23b3a2); }
+  .ck-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .ckc { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+  .ckc .hd { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .ckc .hd i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .ckc .dt { font-size: 13px; color: var(--ink); line-height: 1.5; }
+  .ckc .src { font-size: 11.5px; color: var(--muted); }
+  .ev { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ev span { font-size: 11.5px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ev span.sig { border-color: #d84a3f; color: #c23b31; font-weight: 700; }
+  .ev span.ref { border-style: dashed; }
+  .ckc .kw { font-size: 11.5px; color: var(--muted); }
+  .ck-down { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .ck-rule { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .ck-rule summary { cursor: pointer; color: var(--ink); }
+  .ck-rule p { margin: 6px 0 0; }
+  .ck-empty { font-size: 13px; color: var(--muted); }
   #donut { grid-area: donut; } #bars { grid-area: bars; } #banner { grid-area: banner; } #map { grid-area: map; } #kpi { grid-area: kpi; } #trendA { grid-area: trendA; } #trendB { grid-area: trendB; }
 
   /* banner */
@@ -89,6 +129,32 @@
 <header class="band"><div class="in"><h1>건축 사고 원인 텍스트마이닝 대시보드</h1><a href="detail.html">상세 분석 · 위험 판정 →</a></div></header>
 
 <main>
+  <section class="card" id="check" aria-label="현장 조건별 안전 점검">
+    <h2>오늘 현장 조건으로 안전 점검 항목 보기</h2>
+    <p class="note">기온·습도와 날씨를 넣으면, 같은 조건에서 일어난 건축 사고의 원인 서술을 근거로 평소보다 늘어난 사고 유형과 점검 항목을 보여 줍니다.</p>
+    <div class="ck">
+      <div class="ck-in">
+        <label class="rng" for="in-temp"><span>기온</span><b id="o-temp">—</b>
+          <input type="range" id="in-temp" min="-20" max="45" step="1" value="-3"></label>
+        <label class="rng" for="in-hum"><span>습도</span><b id="o-hum">—</b>
+          <input type="range" id="in-hum" min="0" max="100" step="1" value="35"></label>
+        <div class="wx-pick"><span>날씨</span><div class="pills" id="in-wx" role="group" aria-label="날씨"></div></div>
+        <div class="derived" id="o-derived"></div>
+      </div>
+      <div class="ck-out">
+        <div class="ck-status" id="o-status" aria-live="polite"></div>
+        <div class="ck-cards" id="o-cards"></div>
+        <p class="ck-down" id="o-down"></p>
+        <details class="ck-rule">
+          <summary>판정 기준과 한계</summary>
+          <p>기온·습도·불쾌지수: 팀 노트북의 구간 × 토픽 교차표에서 조정잔차가 +1.96 이상이면 '유의', 유의하지 않지만 Lift 1.2 이상이면 '경향'으로 봅니다. 전체 χ² 검정이 유의하지 않은 변수(불쾌지수, p = 0.097)는 칸 단위로 유의해도 '경향'으로만 셉니다. 온도 × 습도 조합은 가장 늘어난 유형 하나만 계산되어 있어 Lift 1.5 이상일 때 '참고'로 붙입니다.</p>
+          <p>날씨: 노트북에 날씨 × 토픽 교차표가 없어, 각 유형의 점검 키워드가 원인 서술에 한 번이라도 나온 사고의 비율을 나머지 날씨와 비교했습니다(텍스트 키워드 빈도 비교). 강설 122건, 안개 113건, 강풍 29건처럼 사고 수가 적은 날씨는 참고용입니다.</p>
+          <p>중점 점검: 유의하면서 평소의 1.2배 이상인 근거가 있을 때(사고 200건 미만인 날씨의 근거는 제외). 주의: 유의하지만 늘어난 폭이 작거나, 경향·참고 근거만 있을 때. 평소 수준: 둘 다 아닐 때.</p>
+          <p>점검 문구는 각 토픽의 상위 키워드를 바탕으로 만든 예시이며, 법정 점검표를 대신하지 않습니다. 과거 사고 서술의 비율 비교이므로 사고가 날 확률을 예측한 값이 아닙니다.</p>
+        </details>
+      </div>
+    </div>
+  </section>
   <section class="card" id="donut">
     <h2>원인 유형 구성</h2>
     <p class="note">LDA 토픽을 구분별로 묶은 사고 건수</p>
@@ -154,6 +220,7 @@
     files: {
       summary: 'data/dash_summary.csv', topics: 'data/dash_topics.csv', tests: 'data/dash_tests.csv', cells: 'data/dash_cells.csv',
       combo: 'data/dash_combo.csv', region: 'data/dash_region.csv', monthly: 'data/dash_monthly.csv',
+      weather: 'data/dash_weather.csv', checks: 'data/dash_checks.csv',
     },
     world: 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json',
     groups: ['작업 종류', '사고 형태', '관리 요인'],
@@ -392,14 +459,116 @@
     areaChart(document.getElementById('v-trendB'), { xs: rows.map((r) => `${r.month}월`), series, yFmt: (v) => fmt(Math.round(v)), aria: '월별 습도 구간별 사고 건수' });
   }
 
+  // ---------------- condition → safety check
+  const CK = { wx: '맑음' };
+  const tempBand = (t) => (t <= 0 ? 0 : t <= 10 ? 1 : t <= 20 ? 2 : t <= 30 ? 3 : 4);
+  const humBand = (h) => (h <= 40 ? 0 : h <= 60 ? 1 : 2);
+  const diOf = (t, h) => 0.81 * t + 0.01 * h * (0.99 * t - 14.3) + 46.3;
+  const diBand = (v) => (v <= 75 ? 0 : v <= 80 ? 1 : 2);
+  const bandList = (v) => [...new Map(D.cells.filter((c) => c.variable === v).sort((a, b) => +a.band_order - +b.band_order).map((c) => [+c.band_order, c.band])).values()];
+
+  function setupCheck() {
+    const wx = [...new Map(D.weather.map((r) => [r.weather, +r.n])).entries()];
+    const box = document.getElementById('in-wx');
+    box.replaceChildren(...wx.map(([w, n]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w;
+      b.append(w); const s = document.createElement('small'); s.textContent = fmt(n); b.append(s);
+      b.setAttribute('aria-pressed', w === CK.wx ? 'true' : 'false');
+      b.addEventListener('click', () => { CK.wx = w; box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.w === w ? 'true' : 'false')); drawCheck(); });
+      return b;
+    }));
+    ['in-temp', 'in-hum'].forEach((id) => document.getElementById(id).addEventListener('input', drawCheck));
+  }
+
+  function evidenceFor() {
+    const T = +document.getElementById('in-temp').value, H = +document.getElementById('in-hum').value;
+    const di = diOf(T, H);
+    const sel = { 온도: bandList('온도')[tempBand(T)], 습도: bandList('습도')[humBand(H)], 불쾌지수: bandList('불쾌지수')[diBand(di)] };
+    const ev = new Map(D.topics.map((t) => [+t.topic, []]));
+    const down = [];
+    const add = (tp, e) => ev.get(+tp).push(e);
+    const testOk = new Map(D.tests.map((t) => [t.variable, +t.p < 0.05]));
+    Object.entries(sel).forEach(([v, band]) => {
+      D.cells.filter((c) => c.variable === v && c.band === band).forEach((c) => {
+        const lift = +c.lift, r = +c.adj_resid;
+        const label = `${v === '온도' ? '기온' : v} ${short(band)}`;
+        // a cell only counts as significant when the variable's overall chi-square test is significant
+        if (r >= 1.96 && testOk.get(v)) add(c.topic, { label, lift, kind: 'sig' });
+        else if (r >= 1.96 && lift >= 1.1) add(c.topic, { label, lift, kind: 'trend' });
+        else if (lift >= 1.2) add(c.topic, { label, lift, kind: 'trend' });
+        else if (r <= -1.96) down.push({ topic: +c.topic, label, lift });
+      });
+    });
+    D.weather.filter((w) => w.weather === CK.wx).forEach((w) => {
+      const lift = +w.lift, r = +w.adj_resid;
+      const label = `날씨 ${w.weather} (관련 단어)`;
+      if (r >= 1.96) add(w.topic, { label, lift, kind: 'sig', small: +w.n < 200 });
+      else if (lift >= 1.2 && +w.hits >= 10) add(w.topic, { label, lift, kind: 'trend' });
+      else if (r <= -1.96) down.push({ topic: +w.topic, label, lift });
+    });
+    const combo = D.combo.find((c) => c.temp === sel.온도 && c.humid === sel.습도);
+    if (combo && +combo.lift >= 1.5) add(combo.topic, { label: `${short(sel.온도)}·${short(sel.습도)} 조합`, lift: +combo.lift, kind: 'ref' });
+    return { T, H, di, sel, ev, down, wxN: +(D.weather.find((w) => w.weather === CK.wx) || {}).n };
+  }
+
+  function drawCheck() {
+    const A = evidenceFor();
+    document.getElementById('o-temp').textContent = `${A.T}℃`;
+    document.getElementById('o-hum').textContent = `${A.H}%`;
+    const dv = document.getElementById('o-derived');
+    dv.replaceChildren(...[['기온 구간', A.sel.온도], ['습도 구간', A.sel.습도], ['불쾌지수', `${A.di.toFixed(1)} · ${short(A.sel.불쾌지수)}`]].map(([k, v]) => {
+      const s = document.createElement('span'); const e = document.createElement('em'); e.textContent = k; s.append(e, v); return s;
+    }));
+    const checks = new Map(D.checks.map((c) => [+c.topic, c]));
+    const title = new Map(D.topics.map((t) => [+t.topic, t.title]));
+    const items = [...A.ev.entries()].filter(([, e]) => e.length).map(([tp, e]) => ({
+      tp, e: e.slice().sort((a, b) => ({ sig: 0, trend: 1, ref: 2 }[a.kind] - { sig: 0, trend: 1, ref: 2 }[b.kind]) || b.lift - a.lift),
+      strong: e.some((x) => x.kind === 'sig' && x.lift >= 1.2 && !x.small), sig: e.some((x) => x.kind === 'sig'),
+      score: d3.sum(e, (x) => (x.kind === 'sig' ? 3 : x.kind === 'trend' ? 1 : 0.5)), top: d3.max(e, (x) => x.lift),
+    })).sort((a, b) => b.strong - a.strong || b.score - a.score || b.top - a.top);
+    const level = items.some((i) => i.strong) ? 'critical' : items.length ? 'warn' : 'normal';
+    const st = document.getElementById('o-status');
+    st.className = `ck-status ${level}`;
+    const lv = document.createElement('span'); lv.className = 'lv'; lv.textContent = { critical: '중점 점검', warn: '주의', normal: '평소 수준' }[level];
+    const why = document.createElement('span'); why.className = 'why';
+    const nSig = items.filter((i) => i.sig).length;
+    why.textContent = level === 'critical' ? `평소보다 유의하게 늘어난 사고 유형 ${nSig}개. 아래 점검 항목을 먼저 확인하세요.`
+      : level === 'warn' ? (nSig ? '유의하게 늘어난 유형이 있지만 늘어난 폭이 작습니다.' : '유의한 증가는 없고, 평소보다 조금 많았던 유형만 있습니다.')
+      : '이 조건에서는 원인 유형 구성이 평소와 비슷합니다. 기본 안전수칙을 지키면 됩니다.';
+    st.replaceChildren(lv, why);
+
+    const cards = document.getElementById('o-cards');
+    if (!items.length) { const p = document.createElement('p'); p.className = 'ck-empty'; p.textContent = '평소보다 늘어난 유형이 없습니다.'; cards.replaceChildren(p); }
+    else cards.replaceChildren(...items.slice(0, 6).map((it) => {
+      const c = checks.get(it.tp) || { check: title.get(it.tp), detail: '', keywords: '' };
+      const card = document.createElement('div'); card.className = 'ckc';
+      const hd = document.createElement('div'); hd.className = 'hd';
+      const dot = document.createElement('i'); dot.style.background = it.strong ? '#d84a3f' : it.sig ? '#e0862f' : '#9aa5ae';
+      hd.append(dot, `${c.check} 필요`);
+      const src = document.createElement('div'); src.className = 'src'; src.textContent = `근거 유형: T${it.tp} ${title.get(it.tp) || ''}`;
+      const dt = document.createElement('div'); dt.className = 'dt'; dt.textContent = c.detail;
+      const ev = document.createElement('div'); ev.className = 'ev';
+      it.e.forEach((x) => { const s = document.createElement('span'); s.className = x.kind; s.textContent = `${x.label} ${x.lift.toFixed(2)}배 · ${{ sig: '유의', trend: '경향', ref: '참고' }[x.kind]}`; ev.append(s); });
+      const kw = document.createElement('div'); kw.className = 'kw'; kw.textContent = `서술 속 키워드: ${c.keywords}`;
+      card.append(hd, src, dt, ev, kw);
+      return card;
+    }));
+
+    const dn = document.getElementById('o-down');
+    const dd = A.down.filter((x) => !A.ev.get(x.topic).length && x.lift <= 0.85);
+    dn.textContent = dd.length ? `평소보다 유의하게 적었던 유형: ${dd.map((x) => `${title.get(x.topic)} (${x.label} ${x.lift.toFixed(2)}배)`).join(', ')}. 이런 날씨에는 그 작업 자체가 줄었을 수 있습니다.` : '';
+    if (A.wxN && A.wxN < 200) dn.textContent += `${dn.textContent ? ' ' : ''}날씨 '${CK.wx}' 사고는 ${fmt(A.wxN)}건뿐이라 날씨 근거는 참고용입니다.`;
+  }
+
   function drawAll() {
-    const parts = [['figures', drawFigures], ['v-donut', drawDonut], ['v-bars', drawBars], ['v-map', drawMap], ['v-trendA', drawTrendA], ['v-trendB', drawTrendB]];
+    const parts = [['o-cards', drawCheck], ['figures', drawFigures], ['v-donut', drawDonut], ['v-bars', drawBars], ['v-map', drawMap], ['v-trendA', drawTrendA], ['v-trendB', drawTrendB]];
     parts.forEach(([id, fn]) => { try { fn(); } catch (e) { console.error(id, e); if (id !== 'figures') fail(id, '이 차트를 그리지 못했습니다. data/ 폴더의 CSV 열 이름을 확인하세요.'); } });
   }
 
   Promise.all(Object.entries(CFG.files).map(([k, u]) => d3.csv(u).then((rows) => [k, rows])))
     .then((pairs) => {
       D = Object.fromEntries(pairs);
+      try { setupCheck(); } catch (e) { console.error(e); }
       drawAll();
       d3.json(CFG.world).then((w) => { WORLD = w; drawMap(); }).catch((e) => console.warn('world map not loaded', e));
       let w0 = document.querySelector('main').clientWidth, timer;
