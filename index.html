@@ -4,166 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>건축 사고 원인 텍스트마이닝 대시보드</title>
-<meta name="description" content="건설안전사고 서술형 원인 텍스트의 LDA 토픽과 기온·습도 교차분석 대시보드">
+<meta name="description" content="건설안전사고 서술형 원인 텍스트의 LDA 토픽과 기온·습도·날씨 교차분석 대시보드 (계절 보정)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-<style>
-  /* Layout: teal title band, three columns of white cards, two trend charts across the bottom. */
-  :root {
-    color-scheme: light;
-    --page: #edf1f5; --card: #ffffff; --ink: #1f2a33; --muted: #6b7782; --line: #e3e8ed;
-    --band: #4b7f9c; --band-ink: #ffffff;
-    --teal-900: #0b5f63; --teal-700: #137c80; --teal-500: #20a39b; --teal-300: #74cdc2; --teal-100: #d5f0ec;
-    --sea: #a8d2ec; --land: #f1ede4; --land-kr: #fbf8f0; --border: #c9c1b2;
-    --font: "Noto Sans KR", system-ui, -apple-system, "Malgun Gothic", sans-serif;
-    --r: 6px;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font); }
-  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--band); z-index: 10; }
-  .band { background: var(--band); color: var(--band-ink); padding-block: 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .band .in { max-width: 1440px; margin: 0 auto; display: flex; align-items: center; justify-content: center; position: relative; min-height: 40px; }
-  .band h1 { margin: 0; font-size: clamp(20px, 2.4vw, 30px); font-weight: 500; letter-spacing: 0.01em; text-align: center; text-wrap: balance; }
-  .band a { position: absolute; right: 0; color: var(--band-ink); font-size: 13px; text-decoration: none; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; padding: 5px 12px; }
-  .band a:hover { background: rgba(255, 255, 255, 0.12); }
-  @media (max-width: 720px) { .band .in { flex-direction: column; gap: 8px; } .band a { position: static; } }
-
-  main { max-width: 1440px; margin: 0 auto; padding-block: 22px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "check check check" "donut banner kpi" "bars map kpi" "trendA trendA trendB"; }
-  @media (max-width: 1180px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "check check" "banner banner" "donut kpi" "bars kpi" "map map" "trendA trendA" "trendB trendB"; } }
-  @media (max-width: 720px) { main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "check" "banner" "kpi" "donut" "bars" "map" "trendA" "trendB"; } }
-  .card { background: var(--card); border-radius: var(--r); box-shadow: 0 1px 3px rgba(20, 40, 60, 0.08), 0 4px 14px rgba(20, 40, 60, 0.05); padding: 16px 18px 18px; min-width: 0; position: relative; }
-  .card h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-  .card h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--ink); flex: none; }
-  .card .note { margin: 0 0 8px 14px; font-size: 12px; color: var(--muted); line-height: 1.5; }
-  .viz { position: relative; min-height: 220px; }
-  .viz svg { display: block; width: 100%; overflow: visible; }
-  .viz text { font-family: var(--font); }
-  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .legend i { width: 18px; height: 2px; position: relative; display: inline-block; }
-  .legend i::after { content: ""; position: absolute; left: 6px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: inherit; box-shadow: 0 0 0 2px var(--card) inset; }
-  .legend b.sq { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
-  .tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.5; z-index: 5; max-width: 240px; display: none; color: var(--ink); }
-  .tip b { display: block; }
-  .fail { color: #b3261e; font-size: 13px; }
-
-  /* condition → safety check */
-  #check { grid-area: check; }
-  .ck { display: grid; grid-template-columns: minmax(240px, 0.8fr) minmax(0, 2.2fr); gap: 22px; margin-top: 8px; }
-  @media (max-width: 900px) { .ck { grid-template-columns: minmax(0, 1fr); } }
-  .ck-in { display: flex; flex-direction: column; gap: 14px; background: #f5f8fa; border-radius: var(--r); padding: 14px 16px; }
-  .rng { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; font-size: 13px; color: var(--muted); }
-  .rng b { justify-self: end; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .rng input { grid-column: 1 / 3; width: 100%; accent-color: var(--teal-700); }
-  .wx-pick { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
-  .pills button { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
-  .pills button[aria-pressed="true"] { background: var(--teal-700); border-color: var(--teal-700); color: #fff; }
-  .pills button small { opacity: 0.75; margin-left: 3px; }
-  .pills button:focus-visible, .rng input:focus-visible { outline: 2px solid var(--teal-900); outline-offset: 2px; }
-  .derived { display: flex; flex-wrap: wrap; gap: 6px; }
-  .derived span { font-size: 12px; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; color: var(--ink); }
-  .derived span em { font-style: normal; color: var(--muted); margin-right: 4px; }
-  .ck-out { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .ck-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--r); color: #fff; }
-  .ck-status .lv { font-size: 20px; font-weight: 700; }
-  .ck-status .why { font-size: 13px; opacity: 0.95; line-height: 1.5; }
-  .ck-status.critical { background: linear-gradient(135deg, #d84a3f, #ec7a62); }
-  .ck-status.warn { background: linear-gradient(135deg, #dc7f26, #f0ac5c); }
-  .ck-status.normal { background: linear-gradient(135deg, #0c8a83, #23b3a2); }
-  .ck-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-  .ckc { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
-  .ckc .hd { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
-  .ckc .hd i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-  .ckc .dt { font-size: 13px; color: var(--ink); line-height: 1.5; }
-  .ckc .src { font-size: 11.5px; color: var(--muted); }
-  .ev { display: flex; flex-wrap: wrap; gap: 4px; }
-  .ev span { font-size: 11.5px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ev span.sig { border-color: #d84a3f; color: #c23b31; font-weight: 700; }
-  .ev span.ref { border-style: dashed; }
-  .ckc .kw { font-size: 11.5px; color: var(--muted); }
-  .ck-down { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-  .ck-rule { font-size: 12px; color: var(--muted); line-height: 1.6; }
-  .ck-rule summary { cursor: pointer; color: var(--ink); }
-  .ck-rule p { margin: 6px 0 0; }
-  .ck-empty { font-size: 13px; color: var(--muted); }
-  #donut { grid-area: donut; } #bars { grid-area: bars; } #banner { grid-area: banner; } #map { grid-area: map; } #kpi { grid-area: kpi; } #trendA { grid-area: trendA; } #trendB { grid-area: trendB; }
-
-  /* banner */
-  #banner { background: linear-gradient(120deg, var(--teal-900), var(--teal-700) 60%, #1d8f8f); color: #fff; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 18px; align-items: center; padding: 18px 22px; }
-  #banner .art { width: 104px; height: 84px; }
-  #banner .figs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: baseline; }
-  #banner .lab { font-size: 16px; font-weight: 700; line-height: 1.35; }
-  #banner .big { font-size: clamp(24px, 2.6vw, 34px); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #banner .lab2 { font-size: 13px; font-weight: 500; opacity: 0.92; line-height: 1.35; }
-  #banner .small { font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @media (max-width: 520px) { #banner { grid-template-columns: minmax(0, 1fr); } #banner .art { display: none; } }
-
-  /* KPI tiles */
-  #kpi { display: flex; flex-direction: column; }
-  #kpi .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(118px, 1fr); gap: 8px; margin-top: 10px; flex: 1; }
-  .tile { border-radius: 6px; color: #fff; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; position: relative; overflow: hidden; }
-  .tile .t { font-size: 16px; font-weight: 700; line-height: 1.3; position: relative; }
-  .tile .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; position: relative; }
-  .tile .s { font-size: 12px; opacity: 0.9; position: relative; }
-  .tile svg.ic { position: absolute; right: -6px; bottom: -8px; width: 78px; height: 78px; opacity: 0.18; }
-  .g1 { background: linear-gradient(135deg, #8a63d2, #b293ea); } .g2 { background: linear-gradient(135deg, #6c84d4, #9fb8f1); }
-  .g3 { background: linear-gradient(135deg, #1173c3, #19a5d6); } .g4 { background: linear-gradient(135deg, #0c8a83, #23b3a2); }
-  .g5 { background: linear-gradient(135deg, #e0862f, #f3b468); } .g6 { background: linear-gradient(135deg, #dc5448, #ef8a72); }
-
-  /* map */
-  #map .viz { min-height: 360px; }
-  #map .viz svg { overflow: hidden; border-radius: 4px; }
-  .map-sea { fill: var(--sea); }
-  .map-land { fill: var(--land); stroke: var(--border); stroke-width: 0.6; }
-  .map-kr { fill: var(--land-kr); stroke: #9f9787; stroke-width: 0.9; }
-
-  footer { max-width: 1440px; margin: 0 auto; padding-block: 6px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-size: 12px; color: var(--muted); line-height: 1.6; }
-  footer a { color: inherit; }
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header class="band"><div class="in"><h1>건축 사고 원인 텍스트마이닝 대시보드</h1><a href="detail.html">상세 분석 · 위험 판정 →</a></div></header>
+<header class="band"><div class="in"><h1>건축 사고 원인 텍스트마이닝 대시보드</h1><a href="detail.html">상세 분석 →</a></div></header>
 
-<main>
+<main class="grid-main">
   <section class="card" id="check" aria-label="현장 조건별 안전 점검">
     <h2>오늘 현장 조건으로 안전 점검 항목 보기</h2>
-    <p class="note">기온·습도와 날씨를 넣으면, 같은 조건에서 일어난 건축 사고의 원인 서술을 근거로 평소보다 늘어난 사고 유형과 점검 항목을 보여 줍니다.</p>
+    <p class="note">기온·습도·날씨를 넣으면, 같은 달의 사고와 비교(계절 보정)했을 때도 그 조건에서 더 많이 나타난 사고 특징을 찾아 점검 항목으로 보여 줍니다.</p>
     <div class="ck">
       <div class="ck-in">
         <label class="rng" for="in-temp"><span>기온</span><b id="o-temp">—</b>
-          <input type="range" id="in-temp" min="-20" max="45" step="1" value="-3"></label>
+          <input type="range" id="in-temp" min="-15" max="40" step="1" value="-4"></label>
         <label class="rng" for="in-hum"><span>습도</span><b id="o-hum">—</b>
-          <input type="range" id="in-hum" min="0" max="100" step="1" value="35"></label>
+          <input type="range" id="in-hum" min="0" max="100" step="1" value="45"></label>
         <div class="wx-pick"><span>날씨</span><div class="pills" id="in-wx" role="group" aria-label="날씨"></div></div>
         <div class="derived" id="o-derived"></div>
       </div>
       <div class="ck-out">
         <div class="ck-status" id="o-status" aria-live="polite"></div>
         <div class="ck-cards" id="o-cards"></div>
-        <p class="ck-down" id="o-down"></p>
+        <p class="ck-foot" id="o-foot"></p>
         <details class="ck-rule">
           <summary>판정 기준과 한계</summary>
-          <p>기온·습도·불쾌지수: 팀 노트북의 구간 × 토픽 교차표에서 조정잔차가 +1.96 이상이면 '유의', 유의하지 않지만 Lift 1.2 이상이면 '경향'으로 봅니다. 전체 χ² 검정이 유의하지 않은 변수(불쾌지수, p = 0.097)는 칸 단위로 유의해도 '경향'으로만 셉니다. 온도 × 습도 조합은 가장 늘어난 유형 하나만 계산되어 있어 Lift 1.5 이상일 때 '참고'로 붙입니다.</p>
-          <p>날씨: 노트북에 날씨 × 토픽 교차표가 없어, 각 유형의 점검 키워드가 원인 서술에 한 번이라도 나온 사고의 비율을 나머지 날씨와 비교했습니다(텍스트 키워드 빈도 비교). 강설 122건, 안개 113건, 강풍 29건처럼 사고 수가 적은 날씨는 참고용입니다.</p>
-          <p>중점 점검: 유의하면서 평소의 1.2배 이상인 근거가 있을 때(사고 200건 미만인 날씨의 근거는 제외). 주의: 유의하지만 늘어난 폭이 작거나, 경향·참고 근거만 있을 때. 평소 수준: 둘 다 아닐 때.</p>
-          <p>점검 문구는 각 토픽의 상위 키워드를 바탕으로 만든 예시이며, 법정 점검표를 대신하지 않습니다. 과거 사고 서술의 비율 비교이므로 사고가 날 확률을 예측한 값이 아닙니다.</p>
+          <p>근거는 수정본 노트북과 같은 방식으로 계산했습니다. 고른 기온 구간·습도 구간·날씨의 사고를 같은 연·월의 다른 사고와 비교한 계절 보정 z와 BH 보정 q를 씁니다. 대상은 결빙·빙판 언급, 화상 언급, 넘어짐(미끄러짐), 화재, 사망입니다. 한파는 노트북 7-3절의 단어·단어쌍 결과(BH q &lt; 0.10)도 씁니다.</p>
+          <p>중점 점검: 사고 200건 이상인 조건에서 q &lt; 0.05로 늘어난 근거가 있을 때. 주의: q &lt; 0.10 근거가 있거나, 사고 수가 적은 조건(강설 111건, 안개 103건, 강풍 27건 등)에서만 유의할 때, 또는 3℃ 단위 온도 반응곡선에서 전체 평균의 2배 이상일 때(검정 아님). 평소 수준: 둘 다 아닐 때.</p>
+          <p>원인 유형(LDA 토픽) 구성 자체는 계절 보정 후 기온·습도에 따라 유의하게 다르지 않았습니다. 그래서 점검 항목은 토픽이 아니라 계절 보정 후에도 남은 단어·정형 변수 차이를 근거로 합니다. 점검 문구는 예시이며 법정 점검표를 대신하지 않고, 사고 확률을 예측한 값도 아닙니다.</p>
         </details>
       </div>
     </div>
   </section>
+
   <section class="card" id="donut">
-    <h2>원인 유형 구성</h2>
-    <p class="note">LDA 토픽을 구분별로 묶은 사고 건수</p>
+    <h2>원인 유형 6개 (LDA)</h2>
+    <p class="note">사고마다 확률이 가장 높은 토픽 1개를 배정한 건수</p>
     <div class="viz" id="v-donut"></div>
   </section>
 
   <section class="card" id="bars">
     <h2>기온 구간별 원인 구성</h2>
-    <p class="note">구간마다 사고를 100%로 놓은 유형 구분별 비율</p>
+    <p class="note">구간마다 사고를 100%로 놓은 토픽 비율. 계절 보정 후 구간 간 차이는 유의하지 않습니다.</p>
     <div class="viz" id="v-bars" style="min-height: 250px"></div>
     <div class="legend" id="l-bars"></div>
   </section>
@@ -179,8 +66,8 @@
     </svg>
     <div class="figs">
       <div class="lab">분석한 사고 원인 서술</div><div class="big" id="b-n">—</div>
-      <div class="lab2">최적 토픽 수 · C_v</div><div class="small" id="b-k">—</div>
-      <div class="lab2">유의한 기상 변수</div><div class="small" id="b-sig">—</div>
+      <div class="lab2">토픽 수 · C_v · 안정성</div><div class="small" id="b-k">—</div>
+      <div class="lab2">기온·습도 × 유형 (계절 보정)</div><div class="small" id="b-sig">—</div>
     </div>
   </section>
 
@@ -196,283 +83,57 @@
   </section>
 
   <section class="card" id="trendA">
-    <h2>기온 구간별 Lift 추이</h2>
-    <p class="note">기온 구간에서 기대와 유의하게 달랐던(|조정잔차| ≥ 1.96) 유형의 Lift. 점선 1.0 = 평소 비율</p>
+    <h2>기온에 따른 사고 서술 변화 (3℃ 단위)</h2>
+    <p class="note">사고 당시 기온 3℃ 구간마다 원인 서술에 결빙·빙판, 화상이 나온 비율과 정형 필드 넘어짐(미끄러짐) 비율</p>
     <div class="legend" id="l-trendA"></div>
     <div class="viz" id="v-trendA" style="min-height: 240px"></div>
   </section>
 
   <section class="card" id="trendB">
     <h2>월별 사고 건수</h2>
-    <p class="note">2019.07–2025.06 합계, 사고 당시 습도 구간별</p>
+    <p class="note" id="trendB-note">사고 당시 습도 구간별</p>
     <div class="legend" id="l-trendB"></div>
     <div class="viz" id="v-trendB" style="min-height: 240px"></div>
   </section>
 </main>
 
 <footer>
-  데이터: 국토안전관리원 건설안전사고사례(2025.06.30 기준, 공공데이터포털) 중 건축 공종. 토픽·교차표 수치는 팀 최종 분석 노트북의 출력값이며, 분석 코드나 토픽이 바뀌면 <code>data/</code>의 CSV만 바꾸면 화면이 따라 바뀝니다. 시계열 및 텍스트 데이터 분석 Team 02.
+  데이터: 국토안전관리원 건설안전사고사례(2025.06.30 기준, 공공데이터포털) 중 건축 공종. 수치는 팀 수정본 노트북(시계열_최종코드_수정본)의 결과와, 같은 전처리로 다시 계산한 날씨·습도 비교입니다. 분석이 바뀌면 <code>data/</code>의 CSV만 바꾸면 화면이 따라 바뀝니다. 시계열 및 텍스트 데이터 분석 Team 02.
 </footer>
 
+<script src="common.js"></script>
 <script>
-  // ---------------- settings (change here when the analysis changes)
   const CFG = {
-    files: {
-      summary: 'data/dash_summary.csv', topics: 'data/dash_topics.csv', tests: 'data/dash_tests.csv', cells: 'data/dash_cells.csv',
-      combo: 'data/dash_combo.csv', region: 'data/dash_region.csv', monthly: 'data/dash_monthly.csv',
-      weather: 'data/dash_weather.csv', checks: 'data/dash_checks.csv',
-    },
+    files: ['summary', 'topics', 'tests', 'cells', 'conditions', 'cold_terms', 'curve', 'link', 'region', 'monthly'],
     world: 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json',
-    groups: ['작업 종류', '사고 형태', '관리 요인'],
-    groupColors: ['var(--teal-900)', 'var(--teal-500)', 'var(--teal-300)'],
-    lineColors: ['#0b5f63', '#20a39b', '#e0862f', '#8a63d2', '#dc5448', '#1173c3'],
-    trendTopics: 'auto', // 'auto' = topics with |adjusted residual| >= 1.96 in a temperature band; or e.g. [1, 8, 10]
     mapBox: [[124.4, 33.0], [130.9, 38.9]],
+    // 점검 항목: 결과 변수(outcome)·한파 단어 → 점검 문구
+    checks: {
+      ice: { title: '결빙·빙판 미끄럼 점검 필요', detail: '통로·계단·작업발판의 결빙 확인, 제설·모래·염화칼슘 살포, 미끄럼 방지 조치' },
+      slip: { title: '넘어짐(미끄러짐) 예방 점검 필요', detail: '이동 통로와 계단 바닥 상태(물기·잔재물), 이동 동선과 조명 확인' },
+      burn: { title: '화기·난방기 화상·화재 점검 필요', detail: '갈탄·열풍기·고체연료 사용 관리, 환기, 소화기 비치와 화기 감시' },
+      aware: { title: '작업 전 위험 인지 공유 필요', detail: '한파 사고 서술에 \'위험 인지 부족\'이 함께 늘었습니다. 작업 전 안전점검회의(TBM)에서 그날 위험을 구체적으로 공유' },
+      death: { title: '강풍 시 고위험 작업 기준 확인', detail: '강풍 날 사고는 사망 비율이 높았습니다(사고 수가 적어 참고용). 고소·양중 작업 중지 기준 확인' },
+    },
+    outcomeToCheck: { ice: 'ice', slip: 'slip', burn: 'burn', fire: 'burn', death: 'death' },
+    coldTermToCheck: { '결빙': 'ice', '미끄러짐–결빙': 'ice', '화상': 'burn', '부족–인지': 'aware' },
   };
 
-  const fmt = d3.format(',');
-  const fmtP = (p) => (p >= 0.001 ? p.toFixed(4) : p.toExponential(1));
-  const short = (b) => String(b).split('(')[0];
-  const sizeOf = (el) => Math.max(240, el.clientWidth || 600);
-  function tipFor(el) {
-    let t = el.querySelector(':scope > .tip');
-    if (!t) { t = document.createElement('div'); t.className = 'tip'; el.append(t); }
-    return {
-      show(ev, lines) {
-        const [x, y] = d3.pointer(ev, el);
-        t.replaceChildren(...lines.map((s, i) => { const e = document.createElement(i ? 'div' : 'b'); e.textContent = s; return e; }));
-        t.style.display = 'block';
-        t.style.left = `${Math.max(0, Math.min(x + 12, el.clientWidth - t.offsetWidth - 4))}px`;
-        t.style.top = `${y + 12}px`;
-      },
-      hide() { t.style.display = 'none'; },
-    };
-  }
-  const fail = (id, msg) => { const el = document.getElementById(id); const p = document.createElement('p'); p.className = 'fail'; p.textContent = msg; el.replaceChildren(p); };
-
+  const TEMP_ORDER = ['한파(0℃이하)', '저온(0~10℃)', '평온(10~20℃)', '고온(20~30℃)', '폭염(30℃이상)'];
+  const HUM_ORDER = ['건조(40%이하)', '적정(40~60%)', '다습(60%이상)'];
+  const tempBand = (t) => TEMP_ORDER[t <= 0 ? 0 : t <= 10 ? 1 : t <= 20 ? 2 : t <= 30 ? 3 : 4];
+  const humBand = (h) => HUM_ORDER[h <= 40 ? 0 : h <= 60 ? 1 : 2];
   let D = null, WORLD = null;
-
-  // ---------------- banner + KPI tiles
-  function drawFigures() {
-    const S = new Map(D.summary.map((r) => [r.key, r.value]));
-    const T = new Map(D.tests.map((r) => [r.variable, r]));
-    document.getElementById('b-n').textContent = `${fmt(+S.get('n_docs'))}건`;
-    document.getElementById('b-k').textContent = `${S.get('best_k')}개 · ${(+S.get('best_cv')).toFixed(4)}`;
-    const sig = D.tests.filter((r) => +r.p < 0.05).map((r) => r.variable);
-    document.getElementById('b-sig').textContent = sig.length ? sig.join(' · ') : '없음';
-
-    const topCombo = D.combo.slice().sort((a, b) => +b.lift - +a.lift)[0];
-    const topTitle = D.topics.find((t) => +t.topic === +topCombo.topic);
-    const ICON = {
-      doc: '<rect x="18" y="8" width="44" height="60" rx="5"/><rect x="26" y="22" width="28" height="5"/><rect x="26" y="34" width="22" height="5"/><rect x="26" y="46" width="26" height="5"/>',
-      layers: '<path d="M40 8 76 26 40 44 4 26Z"/><path d="M4 40 40 58 76 40" fill="none" stroke="#fff" stroke-width="7"/>',
-      therm: '<rect x="32" y="6" width="16" height="48" rx="8"/><circle cx="40" cy="60" r="14"/>',
-      drop: '<path d="M40 6C40 6 14 38 14 52a26 26 0 0 0 52 0C66 38 40 6 40 6Z"/>',
-      link: '<circle cx="24" cy="40" r="16" fill="none" stroke="#fff" stroke-width="8"/><circle cx="56" cy="40" r="16" fill="none" stroke="#fff" stroke-width="8"/>',
-      up: '<path d="M40 6 72 42H52v32H28V42H8Z"/>',
-    };
-    const tiles = [
-      ['g1', '분석한 사고', `${fmt(+S.get('n_docs'))}건`, '건축 공종, 기상값 정상', 'doc'],
-      ['g2', '원인 유형 (LDA)', `${S.get('best_k')}개`, `Coherence ${(+S.get('best_cv')).toFixed(4)}`, 'layers'],
-      ['g3', '온도 × 유형', `p = ${fmtP(+T.get('온도').p)}`, `χ² ${(+T.get('온도').chi2).toFixed(1)}, 자유도 ${T.get('온도').dof}`, 'therm'],
-      ['g4', '습도 × 유형', `p = ${fmtP(+T.get('습도').p)}`, `χ² ${(+T.get('습도').chi2).toFixed(1)}, 자유도 ${T.get('습도').dof}`, 'drop'],
-      ['g5', '연관 강도 (온도)', `V = ${(+T.get('온도').cramers_v).toFixed(3)}`, "Cramér's V, 0.1 미만은 약한 연관", 'link'],
-      ['g6', '최대 Lift 조건', `${(+topCombo.lift).toFixed(2)}배`, `${short(topCombo.temp)}·${short(topCombo.humid)} · ${topTitle ? topTitle.title : 'T' + topCombo.topic}`, 'up'],
-    ];
-    document.getElementById('tiles').replaceChildren(...tiles.map(([g, t, v, s, ic]) => {
-      const d = document.createElement('div'); d.className = `tile ${g}`;
-      d.innerHTML = `<svg class="ic" viewBox="0 0 80 80" fill="#fff" aria-hidden="true">${ICON[ic]}</svg>`;
-      const a = document.createElement('div'); a.className = 't'; a.textContent = t;
-      const b = document.createElement('div'); b.className = 'v'; b.textContent = v;
-      const c = document.createElement('div'); c.className = 's'; c.textContent = s;
-      d.append(a, b, c); return d;
-    }));
-  }
-
-  // ---------------- donut: accidents by topic group
-  function drawDonut() {
-    const el = document.getElementById('v-donut');
-    const W = sizeOf(el), H = Math.min(260, Math.max(200, W * 0.55));
-    const groups = CFG.groups.map((g, i) => {
-      const ts = D.topics.filter((t) => t.group === g);
-      return { g, i, n: d3.sum(ts, (t) => +t.n), topics: ts.map((t) => `T${t.topic}`).join(' · ') };
-    });
-    const total = d3.sum(groups, (d) => d.n);
-    const cx = Math.min(W * 0.36, 150), cy = H / 2, R = Math.min(H / 2 - 18, cx - 30);
-    const arcs = d3.pie().sort(null).value((d) => d.n).padAngle(0.012)(groups);
-    const arc = d3.arc().innerRadius(R * 0.55).outerRadius(R);
-    const lab = d3.arc().innerRadius(R * 1.12).outerRadius(R * 1.12);
-    el.replaceChildren();
-    const tip = tipFor(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '유형 구분별 사고 건수 도넛 차트');
-    const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
-    g.selectAll('path').data(arcs).join('path').attr('d', arc).attr('fill', (d) => CFG.groupColors[d.data.i])
-      .on('pointermove', (ev, d) => tip.show(ev, [d.data.g, `${fmt(d.data.n)}건 (${(d.data.n / total * 100).toFixed(1)}%)`, d.data.topics]))
-      .on('pointerleave', () => tip.hide());
-    g.selectAll('text.pct').data(arcs).join('text').attr('class', 'pct').attr('transform', (d) => `translate(${arc.centroid(d)})`)
-      .attr('text-anchor', 'middle').attr('dy', '0.35em').attr('fill', (d) => (d.data.i === 2 ? '#0b3f42' : '#fff')).style('font-size', '12px').style('font-weight', 700)
-      .text((d) => `${Math.round(d.data.n / total * 100)}%`);
-    g.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').style('font-size', '18px').style('font-weight', 700).attr('fill', 'var(--ink)').text(fmt(total));
-    g.append('text').attr('text-anchor', 'middle').attr('dy', '1.3em').style('font-size', '11px').attr('fill', 'var(--muted)').text('건');
-    const lx = cx + R + 28;
-    const leg = svg.append('g').attr('transform', `translate(${lx},${cy - groups.length * 26})`);
-    const li = leg.selectAll('g').data(groups).join('g').attr('transform', (d, i) => `translate(0,${i * 52})`);
-    li.append('path').attr('d', 'M0,10 a8,8 0 0 1 16,0 z').attr('fill', (d) => CFG.groupColors[d.i]);
-    li.append('text').attr('x', 24).attr('y', 11).style('font-size', '15px').attr('fill', 'var(--ink)').text((d) => d.g);
-    li.append('text').attr('x', 24).attr('y', 30).style('font-size', '12px').attr('fill', 'var(--muted)').text((d) => (W - lx > 190 ? `${fmt(d.n)}건 · ${d.topics}` : `${fmt(d.n)}건`));
-    li.on('pointermove', (ev, d) => tip.show(ev, [d.g, `${fmt(d.n)}건 (${(d.n / total * 100).toFixed(1)}%)`, d.topics])).on('pointerleave', () => tip.hide());
-  }
-
-  // ---------------- 100% bars: group share by temperature band
-  function drawBars() {
-    const el = document.getElementById('v-bars');
-    const gOf = new Map(D.topics.map((t) => [String(t.topic), t.group]));
-    const cells = D.cells.filter((c) => c.variable === '온도');
-    const bands = [...new Map(cells.slice().sort((a, b) => +a.band_order - +b.band_order).map((c) => [c.band, +c.band_n])).entries()];
-    const rows = bands.map(([b, n]) => {
-      let acc = 0;
-      const segs = CFG.groups.map((g, i) => {
-        const v = d3.sum(cells.filter((c) => c.band === b && gOf.get(String(c.topic)) === g), (c) => +c.share);
-        const s = { g, i, v, x0: acc, x1: acc + v }; acc += v; return s;
-      });
-      return { b, n, segs };
-    });
-    const W = sizeOf(el), lab = 64, rh = 44, H = rows.length * rh + 4;
-    const x = d3.scaleLinear().domain([0, 1]).range([lab, W]);
-    el.replaceChildren();
-    const tip = tipFor(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '기온 구간별 유형 구분 비율');
-    const r = svg.selectAll('g.r').data(rows).join('g').attr('class', 'r').attr('transform', (d, i) => `translate(0,${i * rh})`);
-    r.append('text').attr('x', lab - 10).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').style('font-size', '15px').attr('fill', 'var(--ink)').text((d) => short(d.b));
-    const s = r.selectAll('g.s').data((d) => d.segs.map((sg) => ({ ...sg, row: d }))).join('g').attr('class', 's');
-    s.append('rect').attr('x', (d) => x(d.x0)).attr('width', (d) => Math.max(0, x(d.x1) - x(d.x0))).attr('y', 6).attr('height', rh - 12).attr('fill', (d) => CFG.groupColors[d.i]);
-    s.filter((d) => x(d.x1) - x(d.x0) > 44).append('text').attr('x', (d) => x(d.x1) - 6).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
-      .attr('fill', (d) => (d.i === 2 ? '#0b3f42' : '#fff')).style('font-size', '13px').style('font-weight', 700).text((d) => `${(d.v * 100).toFixed(1)}%`);
-    s.on('pointermove', (ev, d) => tip.show(ev, [`${d.row.b} · ${d.g}`, `${(d.v * 100).toFixed(1)}% (구간 사고 ${fmt(d.row.n)}건)`])).on('pointerleave', () => tip.hide());
-    document.getElementById('l-bars').replaceChildren(...CFG.groups.map((g, i) => { const sp = document.createElement('span'); const b = document.createElement('b'); b.className = 'sq'; b.style.background = CFG.groupColors[i]; sp.append(b, g); return sp; }));
-  }
-
-  // ---------------- Korea map with accident bubbles by province
-  function drawMap() {
-    const el = document.getElementById('v-map');
-    const W = sizeOf(el), H = Math.max(340, Math.min(480, W * 0.78));
-    const known = d3.sum(D.region, (r) => +r.n);
-    const total = +D.summary.find((r) => r.key === 'n_docs').value;
-    document.getElementById('map-note').textContent = `사고명에 시도가 적힌 ${fmt(known)}건(전체의 ${(known / total * 100).toFixed(0)}%)만 표시합니다. 나머지는 사고명에 지역이 없습니다.`;
-    el.replaceChildren();
-    const tip = tipFor(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '한반도 지도 위 시도별 사고 건수');
-    svg.append('defs').append('clipPath').attr('id', 'map-clip').append('rect').attr('width', W).attr('height', H).attr('rx', 4);
-    svg.attr('clip-path', 'url(#map-clip)');
-    svg.append('rect').attr('class', 'map-sea').attr('width', W).attr('height', H).attr('rx', 4);
-    const box = { type: 'Feature', geometry: { type: 'MultiPoint', coordinates: CFG.mapBox } };
-    const proj = d3.geoMercator().fitExtent([[8, 8], [W - 8, H - 8]], box);
-    const path = d3.geoPath(proj);
-    if (WORLD) {
-      const countries = topojson.feature(WORLD, WORLD.objects.countries).features;
-      svg.append('g').selectAll('path').data(countries.filter((f) => !['410'].includes(String(f.id)))).join('path').attr('class', 'map-land').attr('d', path);
-      svg.append('g').selectAll('path').data(countries.filter((f) => String(f.id) === '410')).join('path').attr('class', 'map-kr').attr('d', path);
-    } else {
-      svg.append('text').attr('x', 12).attr('y', 22).style('font-size', '12px').attr('fill', 'var(--muted)').text('지도 경계를 불러오지 못해 위치만 표시합니다.');
-    }
-    const rmax = d3.max(D.region, (r) => +r.n);
-    const rr = d3.scaleSqrt().domain([0, rmax]).range([0, Math.min(24, W / 22)]);
-    const pts = D.region.filter((r) => +r.n > 0).sort((a, b) => +b.n - +a.n);
-    const g = svg.append('g');
-    const node = g.selectAll('g').data(pts).join('g').attr('transform', (r) => `translate(${proj([+r.lon, +r.lat])})`);
-    node.append('circle').attr('r', (r) => Math.max(4, rr(+r.n))).attr('fill', 'var(--teal-700)').attr('fill-opacity', 0.78).attr('stroke', '#fff').attr('stroke-width', 1.5);
-    node.append('text').attr('text-anchor', 'middle').attr('dy', (r) => (rr(+r.n) > 15 ? '0.35em' : `${-Math.max(4, rr(+r.n)) - 4}px`))
-      .attr('fill', (r) => (rr(+r.n) > 15 ? '#fff' : 'var(--ink)')).style('font-size', '11px').style('font-weight', 700)
-      .style('paint-order', 'stroke').attr('stroke', (r) => (rr(+r.n) > 15 ? 'none' : 'rgba(255,255,255,0.85)')).attr('stroke-width', 3)
-      .text((r) => r.sido);
-    node.on('pointermove', (ev, r) => tip.show(ev, [r.sido, `${fmt(+r.n)}건`, `시도 표시된 사고의 ${(+r.n / known * 100).toFixed(1)}%`])).on('pointerleave', () => tip.hide());
-    svg.append('text').attr('x', W - 10).attr('y', H - 10).attr('text-anchor', 'end').style('font-size', '10px').attr('fill', '#4d6b7e').text('경계: Natural Earth (world-atlas)');
-  }
-
-  // ---------------- line/area chart helper
-  function areaChart(el, { xs, series, yFmt, yLabel, ref, aria }) {
-    const W = sizeOf(el), H = 240, m = { t: 12, r: 16, b: 28, l: 46 };
-    const x = d3.scalePoint().domain(xs).range([m.l, W - m.r]).padding(0.1);
-    const all = series.flatMap((s) => s.values);
-    let lo = d3.min(all), hi = d3.max(all);
-    if (ref != null) { lo = Math.min(lo, ref); hi = Math.max(hi, ref); }
-    const pad = (hi - lo) * 0.12 || 1;
-    const y = d3.scaleLinear().domain([Math.max(0, lo - pad), hi + pad]).nice().range([H - m.b, m.t]);
-    el.replaceChildren();
-    const tip = tipFor(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', aria);
-    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(yFmt).tickSize(-(W - m.l - m.r)))
-      .call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('stroke', '#edf0f3'))
-      .call((g) => g.selectAll('text').attr('fill', 'var(--muted)').style('font-size', '11px'));
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(10))
-      .call((g) => g.select('.domain').attr('stroke', '#d5dbe1')).call((g) => g.selectAll('text').attr('fill', 'var(--muted)').style('font-size', '11px'));
-    if (ref != null) svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(ref)).attr('y2', y(ref)).attr('stroke', '#7a8590').attr('stroke-dasharray', '4 4');
-    const curve = d3.curveMonotoneX;
-    const defs = svg.append('defs');
-    series.forEach((s, i) => {
-      const id = `${el.id}-g${i}`;
-      const lg = defs.append('linearGradient').attr('id', id).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
-      lg.append('stop').attr('offset', '0%').attr('stop-color', s.color).attr('stop-opacity', 0.28);
-      lg.append('stop').attr('offset', '100%').attr('stop-color', s.color).attr('stop-opacity', 0.02);
-      const pts = s.values.map((v, j) => [x(xs[j]), y(v)]);
-      svg.append('path').attr('d', d3.area().x((p) => p[0]).y0(H - m.b).y1((p) => p[1]).curve(curve)(pts)).attr('fill', `url(#${id})`);
-      svg.append('path').attr('d', d3.line().curve(curve)(pts)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2);
-      svg.append('g').selectAll('circle').data(pts).join('circle').attr('cx', (p) => p[0]).attr('cy', (p) => p[1]).attr('r', 3.5).attr('fill', '#fff').attr('stroke', s.color).attr('stroke-width', 2);
-    });
-    const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).attr('stroke', '#b9c2ca').style('display', 'none');
-    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
-      .on('pointermove', (ev) => {
-        const [px] = d3.pointer(ev);
-        const j = d3.minIndex(xs, (v) => Math.abs(x(v) - px));
-        guide.style('display', null).attr('x1', x(xs[j])).attr('x2', x(xs[j]));
-        tip.show(ev, [String(xs[j]), ...series.map((s) => `${s.name}: ${yFmt(s.values[j])}`)]);
-      })
-      .on('pointerleave', () => { guide.style('display', 'none'); tip.hide(); });
-  }
-  function legendInto(id, series) {
-    document.getElementById(id).replaceChildren(...series.map((s) => { const sp = document.createElement('span'); const i = document.createElement('i'); i.style.background = s.color; sp.append(i, s.name); return sp; }));
-  }
-
-  function drawTrendA() {
-    const cells = D.cells.filter((c) => c.variable === '온도');
-    const bands = [...new Set(cells.slice().sort((a, b) => +a.band_order - +b.band_order).map((c) => c.band))];
-    const picks = CFG.trendTopics === 'auto'
-      ? [...new Set(cells.filter((c) => Math.abs(+c.adj_resid) >= 1.96).map((c) => +c.topic))].sort((a, b) => a - b)
-      : CFG.trendTopics;
-    const title = new Map(D.topics.map((t) => [+t.topic, t.title]));
-    const series = picks.slice(0, CFG.lineColors.length).map((tp, i) => ({
-      name: `T${tp} ${title.get(tp) || ''}`, color: CFG.lineColors[i],
-      values: bands.map((b) => +(cells.find((c) => c.band === b && +c.topic === tp) || { lift: NaN }).lift),
-    }));
-    legendInto('l-trendA', series);
-    areaChart(document.getElementById('v-trendA'), { xs: bands.map(short), series, yFmt: (v) => (+v).toFixed(2), ref: 1, aria: '기온 구간별 주요 원인 유형의 Lift' });
-  }
-
-  function drawTrendB() {
-    const rows = D.monthly.slice().sort((a, b) => +a.month - +b.month);
-    const series = [
-      { name: '건조 (40% 이하)', color: CFG.lineColors[2], values: rows.map((r) => +r.dry) },
-      { name: '적정 (40~60%)', color: CFG.lineColors[1], values: rows.map((r) => +r.normal) },
-      { name: '다습 (60% 초과)', color: CFG.lineColors[0], values: rows.map((r) => +r.humid) },
-    ];
-    legendInto('l-trendB', series);
-    areaChart(document.getElementById('v-trendB'), { xs: rows.map((r) => `${r.month}월`), series, yFmt: (v) => fmt(Math.round(v)), aria: '월별 습도 구간별 사고 건수' });
-  }
-
-  // ---------------- condition → safety check
   const CK = { wx: '맑음' };
-  const tempBand = (t) => (t <= 0 ? 0 : t <= 10 ? 1 : t <= 20 ? 2 : t <= 30 ? 3 : 4);
-  const humBand = (h) => (h <= 40 ? 0 : h <= 60 ? 1 : 2);
-  const diOf = (t, h) => 0.81 * t + 0.01 * h * (0.99 * t - 14.3) + 46.3;
-  const diBand = (v) => (v <= 75 ? 0 : v <= 80 ? 1 : 2);
-  const bandList = (v) => [...new Map(D.cells.filter((c) => c.variable === v).sort((a, b) => +a.band_order - +b.band_order).map((c) => [+c.band_order, c.band])).values()];
+  const S = (k) => (D.summary.find((r) => r.key === k) || {}).value;
 
+  // ---------------- condition -> safety check
   function setupCheck() {
-    const wx = [...new Map(D.weather.map((r) => [r.weather, +r.n])).entries()];
+    const wx = [...new Map(D.conditions.filter((r) => r.variable === '날씨').map((r) => [r.level, +r.n])).entries()];
     const box = document.getElementById('in-wx');
     box.replaceChildren(...wx.map(([w, n]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.w = w;
-      b.append(w); const s = document.createElement('small'); s.textContent = fmt(n); b.append(s);
+      const b = el('button', null); b.type = 'button'; b.dataset.w = w;
+      b.append(w, el('small', null, fmt(n)));
       b.setAttribute('aria-pressed', w === CK.wx ? 'true' : 'false');
       b.addEventListener('click', () => { CK.wx = w; box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.w === w ? 'true' : 'false')); drawCheck(); });
       return b;
@@ -480,104 +141,234 @@
     ['in-temp', 'in-hum'].forEach((id) => document.getElementById(id).addEventListener('input', drawCheck));
   }
 
-  function evidenceFor() {
+  function collectEvidence() {
     const T = +document.getElementById('in-temp').value, H = +document.getElementById('in-hum').value;
-    const di = diOf(T, H);
-    const sel = { 온도: bandList('온도')[tempBand(T)], 습도: bandList('습도')[humBand(H)], 불쾌지수: bandList('불쾌지수')[diBand(di)] };
-    const ev = new Map(D.topics.map((t) => [+t.topic, []]));
-    const down = [];
-    const add = (tp, e) => ev.get(+tp).push(e);
-    const testOk = new Map(D.tests.map((t) => [t.variable, +t.p < 0.05]));
-    Object.entries(sel).forEach(([v, band]) => {
-      D.cells.filter((c) => c.variable === v && c.band === band).forEach((c) => {
-        const lift = +c.lift, r = +c.adj_resid;
-        const label = `${v === '온도' ? '기온' : v} ${short(band)}`;
-        // a cell only counts as significant when the variable's overall chi-square test is significant
-        if (r >= 1.96 && testOk.get(v)) add(c.topic, { label, lift, kind: 'sig' });
-        else if (r >= 1.96 && lift >= 1.1) add(c.topic, { label, lift, kind: 'trend' });
-        else if (lift >= 1.2) add(c.topic, { label, lift, kind: 'trend' });
-        else if (r <= -1.96) down.push({ topic: +c.topic, label, lift });
+    const sel = { 온도: tempBand(T), 습도: humBand(H), 날씨: CK.wx };
+    const ev = {};
+    const add = (key, e) => { (ev[key] = ev[key] || []).push(e); };
+    const label = { 온도: '기온', 습도: '습도', 날씨: '날씨' };
+    Object.entries(sel).forEach(([v, lv]) => {
+      D.conditions.filter((r) => r.variable === v && r.level === lv).forEach((r) => {
+        const z = +r.z, q = +r.q;
+        if (!(z > 0) || !(q < 0.10)) return;
+        const key = CFG.outcomeToCheck[r.outcome];
+        if (!key) return;
+        add(key, { src: `${label[v]} ${short(lv)}`, text: `${r.outcome_name} ${(+r.rate).toFixed(1)}% (나머지 ${(+r.rest_rate).toFixed(1)}%)`, z, q, n: +r.n, small: +r.n < 200 });
       });
     });
-    D.weather.filter((w) => w.weather === CK.wx).forEach((w) => {
-      const lift = +w.lift, r = +w.adj_resid;
-      const label = `날씨 ${w.weather} (관련 단어)`;
-      if (r >= 1.96) add(w.topic, { label, lift, kind: 'sig', small: +w.n < 200 });
-      else if (lift >= 1.2 && +w.hits >= 10) add(w.topic, { label, lift, kind: 'trend' });
-      else if (r <= -1.96) down.push({ topic: +w.topic, label, lift });
-    });
-    const combo = D.combo.find((c) => c.temp === sel.온도 && c.humid === sel.습도);
-    if (combo && +combo.lift >= 1.5) add(combo.topic, { label: `${short(sel.온도)}·${short(sel.습도)} 조합`, lift: +combo.lift, kind: 'ref' });
-    return { T, H, di, sel, ev, down, wxN: +(D.weather.find((w) => w.weather === CK.wx) || {}).n };
+    if (sel.온도 === TEMP_ORDER[0]) {
+      D.cold_terms.filter((r) => +r.q < 0.10 && +r.z > 0).forEach((r) => {
+        const key = CFG.coldTermToCheck[r.item];
+        if (key) add(key, { src: '한파 서술 단어', text: `'${r.item}' ${(+r.rate).toFixed(1)}% (나머지 ${(+r.rest_rate).toFixed(1)}%)`, z: +r.z, q: +r.q, n: 1285, small: false });
+      });
+    }
+    const bin = D.curve.find((b) => T > +b.lo && T <= +b.hi) || D.curve.find((b) => T <= +b.hi);
+    if (bin) {
+      [['ice', 'ice', '결빙·빙판 언급'], ['burn', 'burn', '화상 언급'], ['slip', 'slip', '넘어짐(미끄러짐)']].forEach(([col, key, name]) => {
+        const r = +bin[col], all = +bin[`${col}_all`];
+        if (+bin.n >= 200 && all > 0 && r >= 2 * all) add(key, { src: `온도 반응곡선 ${bin.bin}℃`, text: `${name} ${r.toFixed(1)}% (전체 ${all.toFixed(1)}%)`, z: null, q: null, curve: true });
+      });
+    }
+    return { T, H, sel, ev, bin };
   }
 
   function drawCheck() {
-    const A = evidenceFor();
+    const A = collectEvidence();
     document.getElementById('o-temp').textContent = `${A.T}℃`;
     document.getElementById('o-hum').textContent = `${A.H}%`;
-    const dv = document.getElementById('o-derived');
-    dv.replaceChildren(...[['기온 구간', A.sel.온도], ['습도 구간', A.sel.습도], ['불쾌지수', `${A.di.toFixed(1)} · ${short(A.sel.불쾌지수)}`]].map(([k, v]) => {
-      const s = document.createElement('span'); const e = document.createElement('em'); e.textContent = k; s.append(e, v); return s;
-    }));
-    const checks = new Map(D.checks.map((c) => [+c.topic, c]));
-    const title = new Map(D.topics.map((t) => [+t.topic, t.title]));
-    const items = [...A.ev.entries()].filter(([, e]) => e.length).map(([tp, e]) => ({
-      tp, e: e.slice().sort((a, b) => ({ sig: 0, trend: 1, ref: 2 }[a.kind] - { sig: 0, trend: 1, ref: 2 }[b.kind]) || b.lift - a.lift),
-      strong: e.some((x) => x.kind === 'sig' && x.lift >= 1.2 && !x.small), sig: e.some((x) => x.kind === 'sig'),
-      score: d3.sum(e, (x) => (x.kind === 'sig' ? 3 : x.kind === 'trend' ? 1 : 0.5)), top: d3.max(e, (x) => x.lift),
-    })).sort((a, b) => b.strong - a.strong || b.score - a.score || b.top - a.top);
+    document.getElementById('o-derived').replaceChildren(...[['기온 구간', A.sel.온도], ['습도 구간', A.sel.습도], ['3℃ 구간', A.bin ? `${A.bin.bin}℃ · ${fmt(+A.bin.n)}건` : '—']]
+      .map(([k, v]) => { const s = el('span'); s.append(el('em', null, k), v); return s; }));
+    const items = Object.entries(A.ev).map(([key, e]) => ({
+      key, e: e.slice().sort((a, b) => (a.q ?? 1) - (b.q ?? 1)),
+      strong: e.some((x) => x.q != null && x.q < 0.05 && !x.small),
+      sig: e.some((x) => x.q != null),
+    })).sort((a, b) => b.strong - a.strong || b.sig - a.sig || b.e.length - a.e.length);
     const level = items.some((i) => i.strong) ? 'critical' : items.length ? 'warn' : 'normal';
     const st = document.getElementById('o-status');
     st.className = `ck-status ${level}`;
-    const lv = document.createElement('span'); lv.className = 'lv'; lv.textContent = { critical: '중점 점검', warn: '주의', normal: '평소 수준' }[level];
-    const why = document.createElement('span'); why.className = 'why';
-    const nSig = items.filter((i) => i.sig).length;
-    why.textContent = level === 'critical' ? `평소보다 유의하게 늘어난 사고 유형 ${nSig}개. 아래 점검 항목을 먼저 확인하세요.`
-      : level === 'warn' ? (nSig ? '유의하게 늘어난 유형이 있지만 늘어난 폭이 작습니다.' : '유의한 증가는 없고, 평소보다 조금 많았던 유형만 있습니다.')
-      : '이 조건에서는 원인 유형 구성이 평소와 비슷합니다. 기본 안전수칙을 지키면 됩니다.';
-    st.replaceChildren(lv, why);
+    const why = level === 'critical' ? '같은 달 사고와 비교해도 이 조건에서 뚜렷하게 늘어난 사고 특징이 있습니다. 아래 항목을 먼저 확인하세요.'
+      : level === 'warn' ? '늘어난 특징이 있지만, 사고 수가 적은 조건이거나 검정이 아닌 경향입니다.'
+      : '같은 달 사고와 비교했을 때 이 조건에서 두드러지게 늘어난 사고 특징이 없습니다. 기본 안전수칙을 지키면 됩니다.';
+    st.replaceChildren(el('span', 'lv', { critical: '중점 점검', warn: '주의', normal: '평소 수준' }[level]), el('span', 'why', why));
 
     const cards = document.getElementById('o-cards');
-    if (!items.length) { const p = document.createElement('p'); p.className = 'ck-empty'; p.textContent = '평소보다 늘어난 유형이 없습니다.'; cards.replaceChildren(p); }
-    else cards.replaceChildren(...items.slice(0, 6).map((it) => {
-      const c = checks.get(it.tp) || { check: title.get(it.tp), detail: '', keywords: '' };
-      const card = document.createElement('div'); card.className = 'ckc';
-      const hd = document.createElement('div'); hd.className = 'hd';
-      const dot = document.createElement('i'); dot.style.background = it.strong ? '#d84a3f' : it.sig ? '#e0862f' : '#9aa5ae';
-      hd.append(dot, `${c.check} 필요`);
-      const src = document.createElement('div'); src.className = 'src'; src.textContent = `근거 유형: T${it.tp} ${title.get(it.tp) || ''}`;
-      const dt = document.createElement('div'); dt.className = 'dt'; dt.textContent = c.detail;
-      const ev = document.createElement('div'); ev.className = 'ev';
-      it.e.forEach((x) => { const s = document.createElement('span'); s.className = x.kind; s.textContent = `${x.label} ${x.lift.toFixed(2)}배 · ${{ sig: '유의', trend: '경향', ref: '참고' }[x.kind]}`; ev.append(s); });
-      const kw = document.createElement('div'); kw.className = 'kw'; kw.textContent = `서술 속 키워드: ${c.keywords}`;
-      card.append(hd, src, dt, ev, kw);
+    if (!items.length) cards.replaceChildren(el('p', 'ck-empty', '이 조건에서 계절 보정 후 늘어난 사고 특징이 없습니다.'));
+    else cards.replaceChildren(...items.map((it) => {
+      const c = CFG.checks[it.key];
+      const card = el('div', 'ckc');
+      const hd = el('div', 'hd'); const dot = el('i'); dot.style.background = it.strong ? '#d84a3f' : it.sig ? '#e0862f' : '#9aa5ae';
+      hd.append(dot, c.title);
+      const evs = el('div', 'ev');
+      it.e.forEach((x) => {
+        const s = el('span', x.curve ? 'ref' : (x.q < 0.05 && !x.small ? 'sig' : ''));
+        s.textContent = `${x.src} · ${x.text}${x.curve ? ' · 경향' : ` · z ${x.z.toFixed(1)}, q ${x.q < 0.001 ? '<0.001' : x.q.toFixed(3)}`}${x.small ? ` · ${fmt(x.n)}건` : ''}`;
+        evs.append(s);
+      });
+      card.append(hd, el('div', 'dt', c.detail), evs);
       return card;
     }));
+    const foot = [];
+    const tT = D.tests.find((t) => t.variable === '온도'), tH = D.tests.find((t) => t.variable === '습도');
+    foot.push(`원인 유형(토픽) 구성은 계절 보정 후 기온(p = ${(+tT.p_season).toFixed(3)})·습도(p = ${(+tH.p_season).toFixed(3)})에 따라 유의하게 다르지 않아, 토픽 대신 위 사고 특징을 근거로 했습니다.`);
+    if (items.some((i) => i.key === 'ice' || i.key === 'burn')) {
+      const ice = D.link.find((r) => r.type.startsWith('결빙')), fire = D.link.find((r) => r.type.startsWith('화기'));
+      if (ice && fire) foot.push(`참고: 한파 결빙형 사고 ${ice.n}건 중 재발방지대책에 결빙 맞춤 대책을 적은 사고는 ${(+ice.tailored).toFixed(0)}%, 화기형 ${fire.n}건 중 화기 맞춤 대책은 ${(+fire.tailored).toFixed(0)}%였습니다.`);
+    }
+    document.getElementById('o-foot').textContent = foot.join(' ');
+  }
 
-    const dn = document.getElementById('o-down');
-    const dd = A.down.filter((x) => !A.ev.get(x.topic).length && x.lift <= 0.85);
-    dn.textContent = dd.length ? `평소보다 유의하게 적었던 유형: ${dd.map((x) => `${title.get(x.topic)} (${x.label} ${x.lift.toFixed(2)}배)`).join(', ')}. 이런 날씨에는 그 작업 자체가 줄었을 수 있습니다.` : '';
-    if (A.wxN && A.wxN < 200) dn.textContent += `${dn.textContent ? ' ' : ''}날씨 '${CK.wx}' 사고는 ${fmt(A.wxN)}건뿐이라 날씨 근거는 참고용입니다.`;
+  // ---------------- banner + tiles
+  function drawFigures() {
+    const tT = D.tests.find((t) => t.variable === '온도'), tH = D.tests.find((t) => t.variable === '습도');
+    document.getElementById('b-n').textContent = `${fmt(+S('n_docs'))}건`;
+    document.getElementById('b-k').textContent = `${S('k')}개 · ${(+S('cv')).toFixed(3)} · ${(+S('stability')).toFixed(3)}`;
+    document.getElementById('b-sig').textContent = (+tT.p_season < 0.05 || +tH.p_season < 0.05) ? '차이 있음' : '차이 없음';
+    const cold = (o) => D.conditions.find((r) => r.variable === '온도' && r.level === TEMP_ORDER[0] && r.outcome === o);
+    const ice = cold('ice'), slip = cold('slip');
+    const ICON = {
+      doc: '<rect x="18" y="8" width="44" height="60" rx="5"/><rect x="26" y="22" width="28" height="5"/><rect x="26" y="34" width="22" height="5"/><rect x="26" y="46" width="26" height="5"/>',
+      layers: '<path d="M40 8 76 26 40 44 4 26Z"/><path d="M4 40 40 58 76 40" fill="none" stroke="#fff" stroke-width="7"/>',
+      therm: '<rect x="32" y="6" width="16" height="48" rx="8"/><circle cx="40" cy="60" r="14"/>',
+      drop: '<path d="M40 6C40 6 14 38 14 52a26 26 0 0 0 52 0C66 38 40 6 40 6Z"/>',
+      snow: '<path d="M40 6v68M10 23l60 34M10 57l60-34" stroke="#fff" stroke-width="7"/>',
+      walk: '<circle cx="44" cy="14" r="9"/><path d="M40 28 28 58h10l8-16 10 32h10L52 28Z"/>',
+    };
+    const tiles = [
+      ['g1', '분석한 사고', `${fmt(+S('n_docs'))}건`, `건축 공종 ${S('period')}`, 'doc'],
+      ['g2', '원인 유형 (LDA)', `${S('k')}개`, `C_v ${(+S('cv')).toFixed(3)} · 시드 간 안정성 ${(+S('stability')).toFixed(3)}`, 'layers'],
+      ['g3', '온도 × 유형 p', `${fmtP(+tT.p)} → ${fmtP(+tT.p_season)}`, '보정 전 → 계절(연·월) 보정 후', 'therm'],
+      ['g4', '습도 × 유형 p', `${fmtP(+tH.p)} → ${fmtP(+tH.p_season)}`, '보정 전 → 계절(연·월) 보정 후', 'drop'],
+      ['g5', '한파 결빙·빙판 언급', `${(+ice.rate).toFixed(1)}%`, `나머지 ${(+ice.rest_rate).toFixed(1)}% · 계절 보정 z ${(+ice.z).toFixed(1)}`, 'snow'],
+      ['g6', '한파 넘어짐(미끄러짐)', `${(+slip.rate).toFixed(1)}%`, `나머지 ${(+slip.rest_rate).toFixed(1)}% · 계절 보정 z ${(+slip.z).toFixed(1)}`, 'walk'],
+    ];
+    document.getElementById('tiles').replaceChildren(...tiles.map(([g, t, v, s, ic]) => {
+      const d = el('div', `tile ${g}`);
+      d.innerHTML = `<svg class="ic" viewBox="0 0 80 80" fill="#fff" aria-hidden="true">${ICON[ic]}</svg>`;
+      d.append(el('div', 't', t), el('div', 'v', v), el('div', 's', s)); return d;
+    }));
+  }
+
+  // ---------------- donut: 6 topics
+  const topicColor = (i) => TOPIC_COLORS[i % TOPIC_COLORS.length];
+  function topicsSorted() { return D.topics.slice().sort((a, b) => +b.n - +a.n); }
+  function drawDonut() {
+    const host = document.getElementById('v-donut');
+    const W = sizeOf(host), H = Math.min(270, Math.max(220, W * 0.6));
+    const ts = topicsSorted();
+    const total = d3.sum(ts, (t) => +t.n);
+    const cx = Math.min(W * 0.32, 130), cy = H / 2, R = Math.min(H / 2 - 12, cx - 12);
+    const arcs = d3.pie().sort(null).value((t) => +t.n).padAngle(0.01)(ts);
+    const arc = d3.arc().innerRadius(R * 0.56).outerRadius(R);
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '원인 유형 6개 비율 도넛 차트');
+    const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
+    g.selectAll('path').data(arcs).join('path').attr('d', arc).attr('fill', (d, i) => topicColor(i))
+      .on('pointermove', (ev, d) => tip.show(ev, [d.data.name, `${fmt(+d.data.n)}건 (${d.data.pct}%)`, d.data.words])).on('pointerleave', () => tip.hide());
+    g.selectAll('text.p').data(arcs.filter((a) => a.endAngle - a.startAngle > 0.35)).join('text').attr('transform', (d) => `translate(${arc.centroid(d)})`)
+      .attr('text-anchor', 'middle').attr('dy', '0.35em').attr('fill', '#fff').style('font-size', '12px').style('font-weight', 700).text((d) => `${Math.round(+d.data.pct)}%`);
+    g.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').style('font-size', '17px').style('font-weight', 700).attr('fill', 'var(--ink)').text(fmt(total));
+    g.append('text').attr('text-anchor', 'middle').attr('dy', '1.3em').style('font-size', '11px').attr('fill', 'var(--muted)').text('건');
+    const lx = cx + R + 22, lh = Math.min(36, (H - 10) / ts.length);
+    const leg = svg.append('g').attr('transform', `translate(${lx},${cy - (ts.length * lh) / 2 + lh / 2})`);
+    const li = leg.selectAll('g').data(ts).join('g').attr('transform', (d, i) => `translate(0,${i * lh})`);
+    li.append('rect').attr('y', -6).attr('width', 11).attr('height', 11).attr('rx', 2).attr('fill', (d, i) => topicColor(i));
+    li.append('text').attr('x', 18).attr('dy', '0.35em').style('font-size', W - lx > 200 ? '13.5px' : '12px').attr('fill', 'var(--ink)')
+      .text((d) => (W - lx > 200 ? `${d.name}  ${d.pct}%` : d.name));
+    li.on('pointermove', (ev, d) => tip.show(ev, [d.name, `${fmt(+d.n)}건 (${d.pct}%)`, d.words])).on('pointerleave', () => tip.hide());
+  }
+
+  // ---------------- 100% bars: topic share by temperature band
+  function drawBars() {
+    const host = document.getElementById('v-bars');
+    const ts = topicsSorted();
+    const cells = D.cells.filter((c) => c.variable === '온도');
+    const bands = [...new Map(cells.slice().sort((a, b) => +a.band_order - +b.band_order).map((c) => [c.band, +c.band_n])).entries()];
+    const rows = bands.map(([b, n]) => {
+      let acc = 0;
+      const segs = ts.map((t, i) => { const c = cells.find((x) => x.band === b && +x.topic_id === +t.topic_id); const v = +c.share; const s = { t, i, v, c, x0: acc, x1: acc + v }; acc += v; return s; });
+      return { b, n, segs };
+    });
+    const W = sizeOf(host), lab = 56, rh = 44, H = rows.length * rh + 4;
+    const x = d3.scaleLinear().domain([0, 1]).range([lab, W]);
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '기온 구간별 토픽 비율');
+    const r = svg.selectAll('g.r').data(rows).join('g').attr('class', 'r').attr('transform', (d, i) => `translate(0,${i * rh})`);
+    r.append('text').attr('x', lab - 10).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').style('font-size', '14px').attr('fill', 'var(--ink)').text((d) => short(d.b));
+    const s = r.selectAll('g.s').data((d) => d.segs.map((sg) => ({ ...sg, row: d }))).join('g');
+    s.append('rect').attr('x', (d) => x(d.x0)).attr('width', (d) => Math.max(0, x(d.x1) - x(d.x0) - 1)).attr('y', 6).attr('height', rh - 12).attr('fill', (d) => topicColor(d.i));
+    s.filter((d) => x(d.x1) - x(d.x0) > 34).append('text').attr('x', (d) => (x(d.x0) + x(d.x1)) / 2).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'middle')
+      .attr('fill', '#fff').style('font-size', '12px').style('font-weight', 700).text((d) => `${Math.round(d.v * 100)}%`);
+    s.on('pointermove', (ev, d) => tip.show(ev, [`${d.row.b} · ${d.t.name}`, `${(d.v * 100).toFixed(1)}% (${fmt(+d.c.obs)}건 / ${fmt(d.row.n)}건)`,
+      `보정 전 조정잔차 ${(+d.c.resid).toFixed(2)} → 계절 보정 z ${(+d.c.z_season).toFixed(2)}`])).on('pointerleave', () => tip.hide());
+    document.getElementById('l-bars').replaceChildren(...ts.map((t, i) => { const sp = el('span'); const b = el('b', 'sq'); b.style.background = topicColor(i); sp.append(b, t.name); return sp; }));
+  }
+
+  // ---------------- map
+  function drawMap() {
+    const host = document.getElementById('v-map');
+    const W = sizeOf(host), H = Math.max(340, Math.min(480, W * 0.78));
+    const known = d3.sum(D.region, (r) => +r.n), total = +S('n_docs');
+    document.getElementById('map-note').textContent = `사고명에 시도가 적힌 ${fmt(known)}건(전체의 ${(known / total * 100).toFixed(0)}%)만 표시합니다. 나머지는 사고명에 지역이 없습니다.`;
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '한반도 지도 위 시도별 사고 건수');
+    svg.append('defs').append('clipPath').attr('id', 'map-clip').append('rect').attr('width', W).attr('height', H).attr('rx', 4);
+    svg.attr('clip-path', 'url(#map-clip)');
+    svg.append('rect').attr('class', 'map-sea').attr('width', W).attr('height', H);
+    const proj = d3.geoMercator().fitExtent([[8, 8], [W - 8, H - 8]], { type: 'Feature', geometry: { type: 'MultiPoint', coordinates: CFG.mapBox } });
+    const path = d3.geoPath(proj);
+    if (WORLD) {
+      const cs = topojson.feature(WORLD, WORLD.objects.countries).features;
+      svg.append('g').selectAll('path').data(cs.filter((f) => String(f.id) !== '410')).join('path').attr('class', 'map-land').attr('d', path);
+      svg.append('g').selectAll('path').data(cs.filter((f) => String(f.id) === '410')).join('path').attr('class', 'map-kr').attr('d', path);
+    }
+    const rr = d3.scaleSqrt().domain([0, d3.max(D.region, (r) => +r.n)]).range([0, Math.min(24, W / 22)]);
+    const node = svg.append('g').selectAll('g').data(D.region.filter((r) => +r.n > 0).sort((a, b) => +b.n - +a.n)).join('g').attr('transform', (r) => `translate(${proj([+r.lon, +r.lat])})`);
+    node.append('circle').attr('r', (r) => Math.max(4, rr(+r.n))).attr('fill', 'var(--teal-700)').attr('fill-opacity', 0.78).attr('stroke', '#fff').attr('stroke-width', 1.5);
+    node.append('text').attr('text-anchor', 'middle').attr('dy', (r) => (rr(+r.n) > 15 ? '0.35em' : `${-Math.max(4, rr(+r.n)) - 4}px`))
+      .attr('fill', (r) => (rr(+r.n) > 15 ? '#fff' : 'var(--ink)')).style('font-size', '11px').style('font-weight', 700)
+      .style('paint-order', 'stroke').attr('stroke', (r) => (rr(+r.n) > 15 ? 'none' : 'rgba(255,255,255,0.85)')).attr('stroke-width', 3).text((r) => r.sido);
+    node.on('pointermove', (ev, r) => tip.show(ev, [r.sido, `${fmt(+r.n)}건`, `시도 표시된 사고의 ${(+r.n / known * 100).toFixed(1)}%`])).on('pointerleave', () => tip.hide());
+    svg.append('text').attr('x', W - 10).attr('y', H - 10).attr('text-anchor', 'end').style('font-size', '10px').attr('fill', '#4d6b7e').text('경계: Natural Earth (world-atlas)');
+  }
+
+  function drawTrendA() {
+    const c = D.curve;
+    const series = [
+      { name: "원인 서술에 '결빙·빙판'", color: '#1173c3', values: c.map((r) => +r.ice) },
+      { name: "원인 서술에 '화상'", color: '#dc5448', values: c.map((r) => +r.burn) },
+      { name: '넘어짐(미끄러짐) [정형]', color: '#0b5f63', values: c.map((r) => +r.slip) },
+    ];
+    legendInto('l-trendA', series);
+    areaChart(document.getElementById('v-trendA'), { xs: c.map((r) => r.bin), series, yFmt: (v) => `${(+v).toFixed(1)}%`, aria: '기온 3℃ 구간별 결빙·화상 언급률과 넘어짐 비율', extra: (j) => `사고 ${fmt(+c[j].n)}건` });
+  }
+
+  function drawTrendB() {
+    const rows = D.monthly.slice().sort((a, b) => +a.month - +b.month);
+    const series = [
+      { name: '건조 (40% 이하)', color: '#e0862f', values: rows.map((r) => +r.dry) },
+      { name: '적정 (40~60%)', color: '#20a39b', values: rows.map((r) => +r.normal) },
+      { name: '다습 (60% 초과)', color: '#0b5f63', values: rows.map((r) => +r.humid) },
+    ];
+    document.getElementById('trendB-note').textContent = `${S('period')} 합계, 사고 당시 습도 구간별`;
+    legendInto('l-trendB', series);
+    areaChart(document.getElementById('v-trendB'), { xs: rows.map((r) => `${r.month}월`), series, yFmt: (v) => fmt(Math.round(v)), aria: '월별 습도 구간별 사고 건수' });
   }
 
   function drawAll() {
-    const parts = [['o-cards', drawCheck], ['figures', drawFigures], ['v-donut', drawDonut], ['v-bars', drawBars], ['v-map', drawMap], ['v-trendA', drawTrendA], ['v-trendB', drawTrendB]];
-    parts.forEach(([id, fn]) => { try { fn(); } catch (e) { console.error(id, e); if (id !== 'figures') fail(id, '이 차트를 그리지 못했습니다. data/ 폴더의 CSV 열 이름을 확인하세요.'); } });
+    [['o-cards', drawCheck], ['tiles', drawFigures], ['v-donut', drawDonut], ['v-bars', drawBars], ['v-map', drawMap], ['v-trendA', drawTrendA], ['v-trendB', drawTrendB]]
+      .forEach(([id, fn]) => { try { fn(); } catch (e) { console.error(id, e); fail(id, '이 부분을 그리지 못했습니다. data/ 폴더의 CSV 열 이름을 확인하세요.'); } });
   }
 
-  Promise.all(Object.entries(CFG.files).map(([k, u]) => d3.csv(u).then((rows) => [k, rows])))
-    .then((pairs) => {
-      D = Object.fromEntries(pairs);
-      try { setupCheck(); } catch (e) { console.error(e); }
-      drawAll();
-      d3.json(CFG.world).then((w) => { WORLD = w; drawMap(); }).catch((e) => console.warn('world map not loaded', e));
-      let w0 = document.querySelector('main').clientWidth, timer;
-      new ResizeObserver(() => { const w = document.querySelector('main').clientWidth; if (Math.abs(w - w0) < 4) return; w0 = w; clearTimeout(timer); timer = setTimeout(drawAll, 150); }).observe(document.querySelector('main'));
-    })
-    .catch((e) => {
-      console.error(e);
-      document.querySelectorAll('.viz').forEach((v) => { v.textContent = '데이터 파일을 불러오지 못했습니다. 로컬에서는 python -m http.server 로 여세요.'; });
-    });
+  loadAll(CFG.files).then((data) => {
+    D = data;
+    try { setupCheck(); } catch (e) { console.error(e); }
+    drawAll();
+    d3.json(CFG.world).then((w) => { WORLD = w; drawMap(); }).catch((e) => console.warn('world map not loaded', e));
+    onResize(document.querySelector('main'), drawAll);
+  }).catch(loadFailed);
 </script>
 </body>
 </html>

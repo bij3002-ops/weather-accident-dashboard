@@ -1,4 +1,6 @@
-key,label,value
-n_docs,분석 사고 수,20196
-best_k,최적 토픽 수,10
-best_cv,최적 k의 Coherence,0.4642
+key,value
+n_docs,18375
+k,6
+cv,0.4449
+stability,0.3707
+period,2019.07–2025.06

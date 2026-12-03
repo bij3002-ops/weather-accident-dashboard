@@ -3,927 +3,328 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>상세 분석 · 기상 조건별 건축 사고 원인</title>
-<meta name="description" content="건설안전사고 서술형 원인 텍스트의 LDA 토픽과 기온·습도 조건 교차분석 대시보드">
+<title>상세 분석 · 건축 사고 원인 텍스트마이닝</title>
+<meta name="description" content="수정본 노트북의 절별 결과: 서술 차이, 토픽, 계절 보정 검정, 한파 심층, 의미연결망, 정형 교차검증">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<link rel="stylesheet" href="site.css">
 <style>
-  /* Design tokens: the names match the Claude Data dashboard the page was first written for. */
-  :root {
-    color-scheme: light;
-    --color-fg: #1d1f21; --color-fg-muted: #64686d; --color-bg: #ffffff; --color-panel: #f7f7f5; --color-border-line: #e4e4e0;
-    --color-ok: #2e7d4f; --color-warn: #a15c00; --color-bad: #b3261e;
-    --font-anthropic-sans: "Noto Sans KR", system-ui, -apple-system, "Malgun Gothic", sans-serif;
-    --font-anthropic-serif: "Noto Serif KR", "Nanum Myeongjo", Georgia, serif;
-    --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 19px; --cds-font-size-title: 28px; --cds-font-weight-medium: 600;
-    --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 36px;
-    --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 18px; --cds-pad-xl: 28px; --cds-radius: 8px;
-    --cds-chart-muted: #c8c9c4; --cds-chart-status-critical: #c62828; --cds-chart-grid: #ebebe7; --cds-chart-axis: #b9b9b4; --cds-chart-reference: #7a7a76;
-    --cds-text-secondary: #64686d; --cds-surface-popover: #ffffff; --cds-border: #dcdcd7; --cds-shadow-popover: 0 6px 18px rgba(0, 0, 0, 0.12);
-    --c1: #2f6db3; --c2: #cf7a2e; --c3: #3f8f5a; --c4: #a6455e; --c5: #7059a8; --c6: #2f8e91;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --color-fg: #ececea; --color-fg-muted: #a3a6a9; --color-bg: #17181a; --color-panel: #202124; --color-border-line: #33353a;
-      --color-ok: #6cc08b; --color-warn: #e0a24a; --color-bad: #f28b82;
-      --cds-chart-muted: #55575c; --cds-chart-status-critical: #ef6b62; --cds-chart-grid: #2c2e32; --cds-chart-axis: #4a4c51; --cds-chart-reference: #9a9ca0;
-      --cds-text-secondary: #a3a6a9; --cds-surface-popover: #25272b; --cds-border: #3a3c41; --cds-shadow-popover: 0 6px 18px rgba(0, 0, 0, 0.5);
-      --c1: #6fa3e0; --c2: #e39a59; --c3: #6fb889; --c4: #d07890; --c5: #a08fd4; --c6: #5fbfc2;
-    }
-  }
-  html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
-  body { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); -webkit-font-smoothing: antialiased; }
-  #dash-root { max-width: 1180px; margin: 0 auto; padding-block: 32px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .dash-skeleton { color: transparent !important; background: var(--color-panel); border-radius: 4px; min-height: 1.2em; min-width: 3em; }
-  .site-foot { max-width: 1180px; margin: 0 auto; padding-block: 8px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); color: var(--color-fg-muted); font-size: 12px; line-height: 1.6; border-top: 1px solid var(--color-border-line); }
-  .site-foot a { color: inherit; }
+  .hm { display: grid; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; min-width: 380px; }
+  .hm .h { color: var(--muted); text-align: center; padding: 4px 2px; line-height: 1.25; }
+  .hm .rh { padding: 6px 8px 6px 0; white-space: nowrap; display: flex; align-items: center; }
+  .hm .c { text-align: center; padding: 9px 2px; border-radius: 3px; }
+  .hm .c.sig { font-weight: 700; outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+  .pair h3 { font-size: 14px; margin: 0 0 8px; }
+  .kw { display: flex; flex-wrap: wrap; gap: 4px; }
+  .kw span { font-size: 12px; background: #f1f5f7; border-radius: 4px; padding: 2px 7px; }
 </style>
-<script>
-  // Minimal stand-in for the dashboard runtime: loads the CSV files and runs the page's drawings.
-  (function () {
-    const FILES = {
-      summary: 'data/dash_summary.csv', topics: 'data/dash_topics.csv', tests: 'data/dash_tests.csv', cells: 'data/dash_cells.csv',
-      combo: 'data/dash_combo.csv', patterns: 'data/dash_patterns.csv', net_nodes: 'data/dash_net_nodes.csv', net_edges: 'data/dash_net_edges.csv',
-    };
-    const store = {};
-    Object.keys(FILES).forEach((k) => { store[k] = { status: 'loading', data: [] }; });
-    const draws = new Map();
-    const listeners = [];
-    const runDraw = (name) => {
-      const fn = draws.get(name);
-      if (!fn) return;
-      document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => {
-        if (el.closest('[hidden]')) return;
-        try { fn(el); } catch (e) { console.error(`drawing "${name}" failed`, e); }
-      });
-    };
-    const runAll = () => {
-      listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
-      draws.forEach((_, name) => runDraw(name));
-    };
-    window.dash = {
-      colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'],
-      data: (id) => store[id] || { status: 'missing', data: [] },
-      draw: (name, fn) => { if (typeof fn === 'function') draws.set(name, fn); else runDraw(name); },
-      onData: (fn) => { listeners.push(fn); try { fn(); } catch (e) { console.error(e); } },
-      setLink: (id) => { try { history.replaceState(null, '', `#${id}`); } catch (e) { /* ignore */ } },
-      params: () => ({}), setParams: () => {}, resetParams: () => {}, refresh: () => {},
-    };
-    window.__dashBoot = () => {
-      runAll();
-      Promise.all(Object.entries(FILES).map(([k, url]) => d3.csv(url)
-        .then((rows) => { store[k] = { status: 'ok', data: rows, columns: rows.columns }; })
-        .catch((e) => { store[k] = { status: 'error', data: [], message: String(e) }; })))
-        .then(() => {
-          runAll();
-          if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) t.scrollIntoView(); }
-        });
-      const root = document.getElementById('dash-root');
-      let w = root.clientWidth;
-      let timer = null;
-      new ResizeObserver(() => {
-        const nw = root.clientWidth;
-        if (Math.abs(nw - w) < 4) return;
-        w = nw; clearTimeout(timer); timer = setTimeout(runAll, 120);
-      }).observe(root);
-    };
-  })();
-</script>
 </head>
 <body>
-<p style="max-width:1180px;margin:0 auto;padding:16px max(16px, env(safe-area-inset-left, 0px)) 0;font-size:13px"><a href="index.html" style="color:var(--color-fg-muted)">← 요약 대시보드</a></p>
-<main id="dash-root">
-<style>
-  .wx { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
-  .wx h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
-  .wx h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
-  .wx h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
-  .wx p { margin: 0; }
-  .wx .lede { font-size: var(--cds-font-size-body); line-height: 1.65; max-width: 72ch; margin-top: var(--cds-gap-sm); }
-  .wx .meta { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs); }
-  .wx .sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.55; max-width: 78ch; }
-  .wx .sechead { display: flex; flex-direction: column; gap: var(--cds-gap-xs); margin-bottom: var(--cds-gap-md); }
-  .wx .eyebrow { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); letter-spacing: 0.04em; }
+<header class="band"><div class="in"><a class="l" href="index.html">← 요약 대시보드</a><h1>상세 분석</h1></div></header>
 
-  .wx .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-sm); }
-  .wx .kpi { border-top: 2px solid var(--color-fg); padding: var(--cds-pad-sm) 0 0; min-width: 0; }
-  .wx .kpi .lab { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .wx .kpi .val { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
-  .wx .kpi .note { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-
-  .wx .nav { position: sticky; top: 0; z-index: 3; background: var(--color-bg); display: flex; flex-wrap: wrap; gap: 4px; padding: var(--cds-pad-xs) 0; border-bottom: 1px solid var(--color-border-line); }
-  .wx .nav button { font: inherit; font-size: var(--cds-font-size-caption); background: none; border: none; color: var(--color-fg-muted); padding: 6px 10px; border-radius: var(--cds-radius); cursor: pointer; }
-  .wx .nav button:hover, .wx .nav button[aria-current="true"] { color: var(--color-fg); background: var(--color-panel); }
-
-  .wx .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
-  .wx .split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--cds-gap-lg); }
-  @media (max-width: 760px) { .wx .split { grid-template-columns: minmax(0, 1fr); } }
-  .wx .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-  .wx .seg button { font: inherit; font-size: var(--cds-font-size-caption); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
-  .wx .seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
-  .wx button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
-  .wx .toolbar { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; justify-content: space-between; margin-bottom: var(--cds-gap-md); }
-
-  .wx .viz { position: relative; min-height: 320px; }
-  .wx .viz svg { display: block; width: 100%; overflow: visible; }
-  .wx .viz text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); }
-  .wx .viz text.ink { fill: var(--color-fg); }
-  .wx .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); line-height: 1.5; max-width: 260px; z-index: 4; color: var(--color-fg); }
-  .wx .tip b { display: block; }
-  .wx .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-sm); }
-  .wx .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
-  .wx .legend i.sq { border-radius: 2px; }
-
-  .wx .panel { display: flex; flex-direction: column; gap: var(--cds-gap-md); min-height: 320px; }
-  .wx .panel .pt { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-heading); line-height: 1.3; }
-  .wx .stats { display: flex; gap: var(--cds-gap-lg); flex-wrap: wrap; }
-  .wx .stats div { display: flex; flex-direction: column; }
-  .wx .stats .v { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.2; }
-  .wx .stats .l { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .wx .terms { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-  .wx .terms li { font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 3px 10px 3px 4px; display: inline-flex; gap: 6px; align-items: center; background: var(--color-bg); }
-  .wx .terms li span { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); min-width: 18px; text-align: center; }
-
-  .wx .sig-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--cds-gap-md); }
-  .wx .chip { font-size: var(--cds-font-size-caption); border-radius: 999px; padding: 3px 10px; border: 1px solid var(--color-border-line); font-variant-numeric: tabular-nums; }
-
-  .wx .combo { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 4px; font-size: var(--cds-font-size-caption); min-width: 420px; }
-  .wx .combo .h { color: var(--color-fg-muted); padding: 4px 6px; }
-  .wx .combo .rh { padding: 6px 10px 6px 0; display: flex; align-items: center; white-space: nowrap; }
-  .wx .combo .cell { border-radius: var(--cds-radius); padding: 10px 12px; min-width: 0; border: 1px solid var(--color-border-line); }
-  .wx .combo .cell b { display: block; font-weight: var(--cds-font-weight-medium); }
-  .wx .combo .cell span { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
-  .wx .combo .cell .lv { color: var(--color-fg); font-weight: 700; }
-  .wx .scroll { overflow-x: auto; }
-
-  .wx table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
-  .wx th, .wx td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
-  .wx th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); white-space: nowrap; }
-  .wx td.r, .wx th.r { text-align: right; font-variant-numeric: tabular-nums; }
-  .wx td.hit { color: var(--cds-chart-status-critical); font-weight: 700; }
-  .wx details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.65; }
-  .wx details summary { cursor: pointer; color: var(--color-fg); }
-  .wx details p { margin-top: var(--cds-gap-xs); }
-  .wx .fail { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
-  .wx section { scroll-margin-top: 48px; }
-  .wx .risk { display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
-  .wx .scale-wrap .eyebrow { margin-bottom: 6px; }
-  .wx .thermo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-  .wx .thermo button { font: inherit; text-align: left; border: none; cursor: pointer; padding: 10px 10px 8px; color: var(--color-fg); display: flex; flex-direction: column; gap: 2px; min-width: 0; border-bottom: 4px solid transparent; }
-  .wx .thermo button:first-child { border-radius: var(--cds-radius) 0 0 var(--cds-radius); }
-  .wx .thermo button:last-child { border-radius: 0 var(--cds-radius) var(--cds-radius) 0; }
-  .wx .thermo button b { font-size: var(--cds-font-size-body); }
-  .wx .thermo button span { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wx .thermo button[aria-pressed="true"] { border-bottom-color: var(--color-fg); box-shadow: inset 0 0 0 2px var(--color-fg); }
-  @media (max-width: 560px) { .wx .thermo { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wx .thermo button { border-radius: var(--cds-radius) !important; } }
-  .wx .board { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.6fr); gap: var(--cds-gap-lg); align-items: start; }
-  @media (max-width: 820px) { .wx .board { grid-template-columns: minmax(0, 1fr); } }
-  .wx .status { border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); border: 1px solid var(--color-border-line); background: var(--color-bg); }
-  .wx .status .lvl { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--cds-font-size-heading); }
-  .wx .status .lvl i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-  .wx .status .say { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-body); line-height: 1.6; }
-  .wx .status .why { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.55; }
-  .wx .status .n { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
-  .wx .status.critical { border-color: var(--cds-chart-status-critical); }
-  .wx .status.warn { border-color: var(--color-warn); }
-  .wx .checks { display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
-  .wx .checks h3 { margin-bottom: 2px; }
-  .wx .chk { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 10px 12px; background: var(--color-bg); }
-  .wx .chk .no { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); line-height: 1.1; color: var(--color-fg-muted); }
-  .wx .chk .tt { font-weight: var(--cds-font-weight-medium); }
-  .wx .chk .src { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-  .wx .chk .mx { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .wx .chk .mx b { font-size: var(--cds-font-size-heading); font-family: var(--font-anthropic-serif); font-weight: 400; }
-  .wx .chk .terms { grid-column: 2 / 4; }
-  .wx .ranks-wrap summary, .wx .rule summary { cursor: pointer; font-size: var(--cds-font-size-caption); color: var(--color-fg); }
-  .wx .ranks-wrap[open] .ranks { margin-top: var(--cds-gap-md); }
-  .wx .rule { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.6; }
-  .wx .rule p { margin-top: var(--cds-gap-xs); }
-  .wx .warn { color: var(--color-warn); font-size: var(--cds-font-size-caption); }
-  .wx .ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-lg); }
-  .wx .rank { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .wx .rank h3 { margin-bottom: var(--cds-gap-xs); }
-  .wx .rrow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) 46px 52px; gap: 8px; align-items: center; font-size: var(--cds-font-size-caption); padding: 3px 0; border-bottom: 1px solid var(--color-border-line); }
-  .wx .rrow .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wx .rrow .bar { position: relative; height: 10px; }
-  .wx .rrow .bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--cds-chart-reference); }
-  .wx .rrow .bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
-  .wx .rrow .lv { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-  .wx .badge { white-space: nowrap; font-size: 11px; border-radius: 999px; padding: 1px 6px; text-align: center; color: var(--color-fg-muted); border: 1px solid var(--color-border-line); }
-  .wx .badge.on { border-color: var(--cds-chart-status-critical); color: var(--cds-chart-status-critical); font-weight: 700; }
-  .wx .badge.dn { border-color: var(--color-fg-muted); }
-  .wx .badge.ref { border-style: dashed; }
-  .wx .extra { display: flex; flex-direction: column; gap: 6px; font-size: var(--cds-font-size-caption); }
-
-</style>
-
-<div class="wx" lang="ko">
-  <header id="top">
-    <p class="eyebrow">국토안전관리원 건설안전사고사례 · 건축 공종 · 2019.07–2025.06</p>
-    <h1>기상 조건별 건축 사고 원인</h1>
-    <p class="lede" data-read lang="ko">사고 원인 서술을 LDA로 <b data-draw="k-inline" data-source="summary" data-field="value" data-where="key=best_k">—</b>개 유형으로 나눠 기온·습도와 교차했습니다. 온도와 원인 유형은 p = <b data-draw="p-temp" data-source="tests" data-field="p" data-where="variable=온도">—</b>로 독립이 아니지만 Cramér's V = <b data-draw="v-temp" data-source="tests" data-field="cramers_v" data-where="variable=온도">—</b>로 연관은 약하고, 차이가 가장 큰 칸은 <span data-draw="maxcell">—</span>입니다.</p>
-  </header>
-
-  <section class="kpis" id="kpis" aria-label="요약 수치">
-    <div class="kpi"><div class="lab">분석한 사고</div><div class="val dash-skeleton" data-draw="kpi-n" data-source="summary" data-field="value" data-where="key=n_docs"></div><div class="note">원인 서술·기상값이 있는 건</div></div>
-    <div class="kpi"><div class="lab">원인 유형</div><div class="val dash-skeleton" data-draw="kpi-k" data-source="summary" data-field="value" data-where="key=best_k"></div><div class="note">C_v <span data-draw="kpi-cv" data-source="summary" data-field="value" data-where="key=best_cv">—</span>로 선택</div></div>
-    <div class="kpi"><div class="lab">온도 × 유형 p</div><div class="val dash-skeleton" data-draw="kpi-p-temp" data-source="tests" data-field="p" data-where="variable=온도"></div><div class="note">χ² 검정, 5구간</div></div>
-    <div class="kpi"><div class="lab">습도 × 유형 p</div><div class="val dash-skeleton" data-draw="kpi-p-hum" data-source="tests" data-field="p" data-where="variable=습도"></div><div class="note">χ² 검정, 3구간</div></div>
-    <div class="kpi"><div class="lab">불쾌지수 × 유형 p</div><div class="val dash-skeleton" data-draw="kpi-p-di" data-source="tests" data-field="p" data-where="variable=불쾌지수"></div><div class="note">χ² 검정, 3구간</div></div>
+<main class="grid-two">
+  <section class="card wide" id="s-cos">
+    <h2>구간 간 사고 서술 차이 (4절)</h2>
+    <p class="note">같은 수의 사고를 뽑아 구간별 평균 TF-IDF 벡터의 코사인 거리를 재고, 라벨을 섞었을 때의 거리(우연 기준선)로 나눈 배율입니다. 1보다 크면 우연보다 서술이 다르고, * 는 p &lt; 0.05입니다.</p>
+    <div class="pair"><div class="scroll"><h3>기온 구간</h3><div class="hm" id="hm-cos-t"></div></div><div class="scroll"><h3>습도 구간</h3><div class="hm" id="hm-cos-h"></div></div></div>
+    <p class="takeaway" id="t-cos"></p>
   </section>
 
-  <nav class="nav" aria-label="섹션 이동">
-    <button type="button" data-jump="weather">위험 판정</button>
-    <button type="button" data-jump="explore">원인 유형</button>
-    <button type="button" data-jump="mix">구간별 구성</button>
-    <button type="button" data-jump="matrix">칸별 차이</button>
-    <button type="button" data-jump="combo">온도 × 습도</button>
-    <button type="button" data-jump="network">단어 네트워크</button>
-    <button type="button" data-jump="defs">용어</button>
-  </nav>
-
-
-  <section id="weather">
-    <div class="sechead">
-      <h2>현장 날씨별 위험 판정</h2>
-      <p class="sub">작업 당일의 기온과 습도를 고르면, 같은 조건에서 일어난 건축 사고의 원인 서술을 근거로 평소보다 늘어난 사고 유형과 먼저 점검할 순서를 보여 줍니다. 판정 기준은 아래 '판정 기준'에 적었습니다.</p>
-    </div>
-    <div class="card risk">
-      <div class="scale-wrap">
-        <p class="eyebrow">기온 (사고 당시 측정값)</p>
-        <div class="thermo" role="group" aria-label="기온 구간" data-draw="pick-temp" data-source="cells"></div>
-      </div>
-      <div class="scale-wrap">
-        <p class="eyebrow">습도</p>
-        <div class="seg" role="group" aria-label="습도 구간" data-draw="pick-hum" data-source="cells"></div>
-      </div>
-      <div class="board">
-        <div class="status" data-draw="status" data-source="cells combo topics" aria-live="polite"></div>
-        <div class="checks" data-draw="checks" data-source="cells combo topics"></div>
-      </div>
-      <div class="extra" data-draw="weather-extra" data-source="patterns"></div>
-      <details class="ranks-wrap">
-        <summary>10개 유형 전체 순위 보기</summary>
-        <div class="ranks">
-          <div class="rank" data-draw="rank-temp" data-source="cells topics"></div>
-          <div class="rank" data-draw="rank-hum" data-source="cells topics"></div>
-        </div>
-      </details>
-      <details class="rule">
-        <summary>판정 기준</summary>
-        <p>중점 점검: 고른 기온 또는 습도 구간에서 조정잔차가 +1.96 이상(5% 수준에서 평소보다 유의하게 많음)이면서 Lift가 1.2 이상인 사고 유형이 하나 이상 있을 때.</p>
-        <p>주의: 유의하게 늘었지만 Lift가 1.2 미만인 유형만 있을 때, 또는 유의한 유형은 없지만 온도 × 습도 조합에서 가장 늘어난 유형의 Lift가 1.5 이상일 때. 이런 조합은 대부분 사고 수가 적어 참고용입니다.</p>
-        <p>평소 수준: 위 둘에 해당하지 않을 때. 사고가 없다는 뜻이 아니라, 원인 유형의 구성이 평소와 비슷하다는 뜻입니다.</p>
-        <p>점검 카드의 단어는 그 유형의 LDA 상위 키워드이며, 점검 항목을 따로 만든 것은 아닙니다.</p>
-      </details>
-    </div>
+  <section class="card" id="s-k">
+    <h2>토픽 수 선택 (5절)</h2>
+    <p class="note">k = 4~14를 시드 3개로 학습해 C_v 평균(± 표준편차)과 시드 간 토픽 안정성을 함께 봤습니다.</p>
+    <div class="legend" id="l-k"></div>
+    <div class="viz" id="v-k" style="min-height: 240px"></div>
+    <p class="takeaway" id="t-k"></p>
   </section>
 
-  <section id="explore">
-    <div class="sechead">
-      <h2>원인 유형 10개</h2>
-      <p class="sub">원 크기 = 전체 사고에서 차지하는 비중, 색 = 유형 구분. 원을 누르면 오른쪽에 키워드와 기온 구간별 Lift가 나옵니다.</p>
-    </div>
-    <div class="split">
-      <div class="card">
-        <div class="viz" data-draw="bubbles" data-source="topics" style="min-height: 340px"></div>
-        <div class="legend"><span><i data-gc="0"></i>작업 종류</span><span><i data-gc="1"></i>사고 형태</span><span><i data-gc="2"></i>관리 요인</span></div>
-      </div>
-      <div class="card panel" data-draw="topic-panel" data-source="topics cells"></div>
-    </div>
+  <section class="card" id="s-topics">
+    <h2>원인 유형 6개 (5절)</h2>
+    <p class="note">사고 수가 많은 순. 이름은 상위 단어로 붙였습니다.</p>
+    <div class="scroll"><table class="t" id="tb-topics"><thead><tr><th>유형</th><th class="r">사고 수</th><th class="r">비율</th><th>상위 단어</th></tr></thead><tbody></tbody></table></div>
   </section>
 
-  <section id="mix">
-    <div class="sechead">
-      <h2>기상 구간별 원인 구성</h2>
-      <p class="sub">구간마다 사고를 100%로 놓고 원인 유형의 비율을 쌓았습니다. 맨 위 '전체'와 비교하면 어느 유형의 몫이 늘거나 줄었는지 보입니다. 위에서 고른 유형은 진하게 표시됩니다.</p>
-    </div>
-    <div class="card">
-      <div class="toolbar">
-        <div class="seg" role="group" aria-label="기상 변수">
-          <button type="button" data-var="온도" aria-pressed="true">온도</button>
-          <button type="button" data-var="습도" aria-pressed="false">습도</button>
-          <button type="button" data-var="불쾌지수" aria-pressed="false">불쾌지수</button>
-        </div>
-      </div>
-      <div class="viz" data-draw="stack" data-source="cells topics" style="min-height: 260px"></div>
-    </div>
+  <section class="card wide" id="s-resid">
+    <h2>기온 × 유형: 보정 전 vs 계절 보정 (6절)</h2>
+    <p class="note">왼쪽은 일반 조정잔차, 오른쪽은 같은 연·월 안에서만 비교한 계절 보정 z입니다. 굵은 테두리는 |값| ≥ 1.96입니다.</p>
+    <div class="seg" role="group" aria-label="변수"><button type="button" data-v="온도" aria-pressed="true">기온</button><button type="button" data-v="습도" aria-pressed="false">습도</button></div>
+    <div class="pair"><div class="scroll"><h3>보정 전 조정잔차</h3><div class="hm" id="hm-r0"></div></div><div class="scroll"><h3>계절(연·월) 보정 z</h3><div class="hm" id="hm-r1"></div></div></div>
+    <p class="takeaway" id="t-resid"></p>
   </section>
 
-  <section id="matrix">
-    <div class="sechead">
-      <h2>기대와 다른 칸: 조정잔차</h2>
-      <p class="sub">원 크기 = 그 구간 안에서 유형의 비율, 색 = 조정잔차(빨강은 기대보다 많음, 파랑은 적음). 진한 테두리는 |조정잔차| ≥ 1.96, 즉 5% 수준에서 우연으로 보기 어려운 칸입니다. 변수는 위 버튼을 따릅니다.</p>
-    </div>
-    <div class="card">
-      <div class="viz scroll" data-draw="dots" data-source="cells topics" style="min-height: 300px"></div>
-      <div class="sig-list" data-draw="sig-list" data-source="cells topics"></div>
-    </div>
+  <section class="card" id="s-cold">
+    <h2>한파에서 늘어난 단어·단어쌍 (7-3절)</h2>
+    <p class="note">한파 사고와 같은 연·월의 나머지 사고를 비교한 계절 보정 z 상위. 굵은 이름은 BH q &lt; 0.10입니다.</p>
+    <div class="viz" id="v-cold" style="min-height: 320px"></div>
   </section>
 
-  <section id="combo">
-    <div class="sechead">
-      <h2>온도 × 습도 15개 조건에서 가장 늘어난 원인</h2>
-      <p class="sub">칸마다 평소 대비 비율(Lift)이 가장 큰 유형과 그 조건의 사고 수입니다. 배경이 진할수록 Lift가 큽니다. 한파·폭염 칸은 209~640건으로 작아 몇 건 차이로도 Lift가 크게 움직이므로 참고용으로 보세요.</p>
-    </div>
-    <div class="card scroll"><div class="combo" data-draw="combo" data-source="combo topics" role="table" aria-label="온도 습도 조건별 최상위 원인 유형"></div></div>
+  <section class="card" id="s-cond">
+    <h2>기상 조건별 사고 특징 (9-2절 + 추가)</h2>
+    <p class="note">각 조건의 사고를 같은 연·월의 나머지 사고와 비교했습니다(계절 보정 z, 변수별 BH q). q &lt; 0.10인 항목만 표시합니다. 날씨·습도와 저온~고온 구간은 수정본과 같은 전처리로 추가 계산했습니다.</p>
+    <div class="scroll"><table class="t" id="tb-cond"><thead><tr><th>조건</th><th>사고 특징</th><th class="r">해당 조건</th><th class="r">나머지</th><th class="r">z</th><th class="r">q</th></tr></thead><tbody></tbody></table></div>
   </section>
 
-  <section id="network">
-    <div class="sechead">
-      <h2>단어 동시출현 네트워크</h2>
-      <p class="sub">한 사고 서술에 함께 나온 단어를 잇고, 의미 있는 연결만 남긴 백본입니다. 색 = 단어 묶음(Louvain), 원 크기 = 등장 문서 수. 한파·폭염을 고르면 나머지 구간보다 1.25배 이상 자주 함께 나온 연결은 빨강, 0.8배 이하는 파랑으로 바뀝니다.</p>
-    </div>
-    <div class="card">
-      <div class="toolbar">
-        <div class="seg" role="group" aria-label="네트워크 보기">
-          <button type="button" data-net="all" aria-pressed="true">전체</button>
-          <button type="button" data-net="cold" aria-pressed="false">한파</button>
-          <button type="button" data-net="hot" aria-pressed="false">폭염</button>
-        </div>
-        <p class="sub" data-draw="net-note" data-source="net_edges"></p>
-      </div>
-      <div class="viz" data-draw="net" data-source="net_nodes net_edges" style="min-height: 440px"></div>
-      <div class="legend" data-draw="net-legend" data-source="net_nodes"></div>
-    </div>
-    <div class="card scroll" style="margin-top: var(--cds-gap-md)">
-      <h3 style="margin-bottom: var(--cds-gap-sm)">패턴 검정: 단어쌍을 묶어 구간별로 비교</h3>
-      <table data-source="patterns" data-row-key="pattern,band">
-        <thead><tr><th data-field="pattern">패턴</th><th data-field="band">온도 구간</th><th class="r" data-field="count">건수</th><th class="r" data-field="band_pct">구간 %</th><th class="r" data-field="rest_pct">나머지 %</th><th class="r" data-field="ratio">비율</th><th class="r" data-field="p">p</th></tr></thead>
-        <tbody data-draw="pattern-rows"></tbody>
-      </table>
-    </div>
+  <section class="card wide" id="s-net">
+    <h2>의미연결망 (7-2절, 7-4절)</h2>
+    <p class="note">동시출현 15건 이상인 단어쌍에서 disparity 필터(α = 0.05)로 남긴 백본의 가장 큰 연결 요소입니다. 원 크기는 가중 연결강도이고, 색은 Louvain 커뮤니티입니다. '한파 중심성'을 고르면 같은 달 대조군 200회와 비교한 한파 네트워크의 고유벡터 중심성 z로 칠합니다.</p>
+    <div class="seg" role="group" aria-label="색 기준"><button type="button" data-n="comm" aria-pressed="true">커뮤니티</button><button type="button" data-n="cold" aria-pressed="false">한파 중심성</button></div>
+    <div class="viz" id="v-net" style="min-height: 460px"></div>
+    <div class="legend" id="l-net"></div>
   </section>
 
-  <details id="defs">
-    <summary>용어와 분석 기준</summary>
-    <p>데이터: 건축 공종 사고 중 구체적사고원인이 있고 온도 −20~45℃, 습도 0~100%인 건. 명사(Kiwi, 2글자 이상)만 쓰고 기본 불용어 7개와 문서 30% 이상에 나오는 단어를 뺐습니다. 토픽 수는 3~10개를 비교해 Coherence(C_v)가 가장 높은 모형을 골랐고, 사고마다 확률이 가장 높은 유형 1개를 배정했습니다. 유형 이름은 키워드를 보고 붙인 제목안입니다.</p>
-    <p>Lift: 조건 안에서 그 유형의 비율 ÷ 전체에서의 비율. 1보다 크면 그 조건에서 평소보다 많이 나타난 유형입니다.</p>
-    <p>조정잔차: (관측 − 기대) ÷ 표준오차. 절댓값 1.96 이상이면 5% 수준에서 유의합니다.</p>
-    <p>Cramér's V: 카이제곱을 표본 크기와 표 크기로 나눠 0~1로 맞춘 연관 강도. 0.1 미만은 약한 연관입니다. 표본이 2만 건이라 작은 차이도 p &lt; 0.05가 되므로 함께 봐야 합니다.</p>
-    <p>구간: 한파 0℃ 이하, 저온 0~10℃, 평온 10~20℃, 고온 20~30℃, 폭염 30℃ 초과. 습도 건조 40% 이하, 적정 40~60%, 다습 60% 초과. 불쾌지수 = 0.81T + 0.01H(0.99T − 14.3) + 46.3.</p>
-    <p>네트워크: 문서빈도 상위 60개 단어, 동시출현 15건 이상인 쌍에서 Disparity filter(α = 0.05)로 백본을 뽑고 Louvain으로 묶었습니다. 패턴 검정은 Fisher 정확검정입니다.</p>
-  </details>
-</div>
+  <section class="card" id="s-link">
+    <h2>원인–대책 연계 (9-3절)</h2>
+    <p class="note">한파 사고의 재발방지대책에 원인에 맞는 대책(결빙: 제설·염화칼슘·미끄럼 등, 화기: 환기·소화·연료 관리 등)이 들어 있는지</p>
+    <div class="viz" id="v-link" style="min-height: 180px"></div>
+    <div class="legend" id="l-link"></div>
+  </section>
 
+  <section class="card" id="s-tfidf">
+    <h2>구간 특징어와 문맥 이웃 (3절, 8절)</h2>
+    <p class="note">구간 평균 TF-IDF에서 전체 평균을 뺀 값이 큰 단어(묘사용, 검정 아님)와, Word2Vec(skip-gram)으로 찾은 한파 특징어의 이웃 단어</p>
+    <div class="scroll"><table class="t" id="tb-tfidf"><thead><tr><th>구간</th><th>특징어 상위 8</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll" style="margin-top: 12px"><table class="t" id="tb-w2v"><thead></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<footer>
+  수치는 팀 수정본 노트북(시계열_최종코드_수정본)이 결과_수정/ 에 저장한 표와, 같은 전처리로 다시 계산한 날씨·습도 비교입니다. 시계열 및 텍스트 데이터 분석 Team 02.
+</footer>
+
+<script src="common.js"></script>
 <script>
-  window.WX = window.WX || { v: '온도', topic: 3, net: 'all' };
-  const WX = window.WX;
-  WX.fmtP = (p) => (p >= 0.001 ? p.toFixed(4) : p.toExponential(1));
-  WX.UP = 'var(--cds-chart-status-critical)';
-  WX.DOWN = dash.colors[0];
-  WX.GROUPS = ['작업 종류', '사고 형태', '관리 요인'];
-  WX.gcolor = (g) => dash.colors[(WX.GROUPS.indexOf(g) + 1) % dash.colors.length];
-  WX.status = (...ids) => {
-    const st = ids.map((id) => dash.data(id).status);
-    if (st.includes('error')) return 'error';
-    return st.every((s) => s === 'ok') ? 'ok' : 'loading';
-  };
-  WX.short = (b) => String(b).split('(')[0];
-  WX.where = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  WX.fail = (el, msg) => { el.replaceChildren(); const p = document.createElement('p'); p.className = 'fail'; p.textContent = msg; el.append(p); };
-  WX.tip = (el) => {
-    let t = el.querySelector(':scope > .tip');
-    if (!t) { t = document.createElement('div'); t.className = 'tip'; t.style.display = 'none'; el.append(t); }
-    return {
-      show(ev, lines) {
-        const [mx, my] = d3.pointer(ev, el);
-        t.replaceChildren(...lines.map((s, i) => { const d = document.createElement(i === 0 ? 'b' : 'div'); d.textContent = s; return d; }));
-        t.style.display = '';
-        const w = t.offsetWidth, W = el.clientWidth;
-        t.style.left = `${Math.max(0, Math.min(mx + 12, W - w - 4))}px`;
-        t.style.top = `${my + 14}px`;
-      },
-      hide() { t.style.display = 'none'; },
-    };
-  };
-  WX.titles = () => new Map((dash.data('topics').data || []).map((t) => [String(t.topic), t]));
-
-  document.querySelectorAll('.wx [data-gc]').forEach((i) => { i.style.background = dash.colors[(+i.dataset.gc + 1) % dash.colors.length]; });
-  document.querySelectorAll('.wx [data-jump]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const t = document.getElementById(b.dataset.jump);
-      if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); dash.setLink(b.dataset.jump); }
-      document.querySelectorAll('.wx [data-jump]').forEach((x) => x.setAttribute('aria-current', x === b ? 'true' : 'false'));
-    });
-  });
-  document.querySelectorAll('.wx [data-var]').forEach((b) => {
-    b.addEventListener('click', () => {
-      WX.v = b.dataset.var;
-      document.querySelectorAll('.wx [data-var]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-      dash.draw('stack'); dash.draw('dots'); dash.draw('sig-list');
-    });
-  });
-  document.querySelectorAll('.wx [data-net]').forEach((b) => {
-    b.addEventListener('click', () => {
-      WX.net = b.dataset.net;
-      document.querySelectorAll('.wx [data-net]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
-      dash.draw('net'); dash.draw('net-note');
-    });
-  });
-
-  // ---------- header and KPIs
-  const sv = (key) => { const s = dash.data('summary'); const r = s.status === 'ok' ? s.data.find((d) => d.key === key) : null; return r ? r.value : null; };
-  const tr = (v) => { const s = dash.data('tests'); return s.status === 'ok' ? s.data.find((d) => d.variable === v) : null; };
-  const fill = (el, src, txt) => { if (dash.data(src).status !== 'loading') el.classList.remove('dash-skeleton'); el.textContent = txt; };
-  dash.draw('k-inline', (el) => { el.textContent = sv('best_k') ?? '—'; });
-  dash.draw('kpi-k', (el) => fill(el, 'summary', sv('best_k') ?? '—'));
-  dash.draw('kpi-cv', (el) => { const v = sv('best_cv'); el.textContent = v ? (+v).toFixed(4) : '—'; });
-  dash.draw('kpi-n', (el) => { const v = sv('n_docs'); fill(el, 'summary', v ? d3.format(',')(+v) : '—'); });
-  [['kpi-p-temp', '온도'], ['kpi-p-hum', '습도'], ['kpi-p-di', '불쾌지수']].forEach(([name, v]) => dash.draw(name, (el) => {
-    const r = tr(v); fill(el, 'tests', r ? WX.fmtP(+r.p) : '—'); el.style.color = r && +r.p < 0.05 ? WX.UP : '';
-  }));
-  dash.draw('p-temp', (el) => { const r = tr('온도'); el.textContent = r ? WX.fmtP(+r.p) : '—'; });
-  dash.draw('v-temp', (el) => { const r = tr('온도'); el.textContent = r ? (+r.cramers_v).toFixed(3) : '—'; });
-  dash.draw('maxcell', (el) => {
-    if (WX.status('cells', 'topics') !== 'ok') { el.textContent = '—'; return; }
-    const top = dash.data('cells').data.filter((d) => d.variable === '온도').sort((a, b) => +b.adj_resid - +a.adj_resid)[0];
-    const t = WX.titles().get(String(top.topic));
-    const w = WX.where({ variable: '온도', band: top.band, topic: top.topic });
-    const b1 = document.createElement('b'); Object.assign(b1.dataset, { source: 'cells', field: 'adj_resid', where: w }); b1.textContent = `+${(+top.adj_resid).toFixed(1)}`;
-    const b2 = document.createElement('b'); Object.assign(b2.dataset, { source: 'cells', field: 'lift', where: w }); b2.textContent = (+top.lift).toFixed(2);
-    el.replaceChildren(`${WX.short(top.band)}의 T${top.topic} ${t ? t.title : ''} (조정잔차 `, b1, ', Lift ', b2, ')');
-  });
-
-  // ---------- site weather risk board: pick temperature and humidity, get a level and the types to check first
-  WX.wt = WX.wt || '한파(0℃이하)';
-  WX.wh = WX.wh || '건조(40%이하)';
-  WX.redrawWeather = () => ['pick-temp', 'pick-hum', 'status', 'checks', 'rank-temp', 'rank-hum', 'weather-extra'].forEach((n) => dash.draw(n));
-  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const mark = (e, source, field, whereObj) => { Object.assign(e.dataset, { source, field, where: WX.where(whereObj) }); return e; };
-  const bandsOf = (v) => [...new Map(dash.data('cells').data.filter((d) => d.variable === v)
-    .sort((a, b) => +a.band_order - +b.band_order).map((d) => [d.band, +d.band_n])).entries()];
-  const rangeOf = (b) => { const i = b.indexOf('('); return i < 0 ? '' : b.slice(i + 1, -1); };
-
-  dash.draw('pick-temp', (el) => {
-    if (dash.data('cells').status !== 'ok') { el.replaceChildren(); return; }
-    const bands = bandsOf('온도');
-    el.replaceChildren(...bands.map(([b, n], i) => {
-      const btn = mk('button'); btn.type = 'button';
-      const p = bands.length > 1 ? i / (bands.length - 1) : 0;
-      btn.style.background = `color-mix(in srgb, var(--cds-chart-status-critical) ${Math.round(p * 34)}%, color-mix(in srgb, ${WX.DOWN} ${Math.round((1 - p) * 34)}%, var(--color-bg)))`;
-      btn.setAttribute('aria-pressed', WX.wt === b ? 'true' : 'false');
-      const cnt = mk('span'); mark(cnt, 'cells', 'band_n', { variable: '온도', band: b, topic: 1 }); cnt.textContent = `사고 ${d3.format(',')(n)}건`;
-      btn.append(mk('b', null, WX.short(b)), mk('span', null, rangeOf(b)), cnt);
-      btn.onclick = () => { WX.wt = b; WX.redrawWeather(); };
-      return btn;
-    }));
-  });
-
-  dash.draw('pick-hum', (el) => {
-    if (dash.data('cells').status !== 'ok') { el.replaceChildren(); return; }
-    const opts = [['전체', null]].concat(bandsOf('습도'));
-    el.replaceChildren(...opts.map(([b, n]) => {
-      const btn = mk('button'); btn.type = 'button';
-      btn.textContent = n ? `${WX.short(b)} ${rangeOf(b)}` : '구분 안 함';
-      btn.setAttribute('aria-pressed', WX.wh === b ? 'true' : 'false');
-      btn.onclick = () => { WX.wh = b; WX.redrawWeather(); };
-      return btn;
-    }));
-  });
-
-  // Everything the status card and the check cards need, from the selected bands.
-  WX.assess = () => {
-    const cells = dash.data('cells').data;
-    const tRows = cells.filter((d) => d.variable === '온도' && d.band === WX.wt);
-    const hRows = WX.wh === '전체' ? [] : cells.filter((d) => d.variable === '습도' && d.band === WX.wh);
-    const combo = WX.wh === '전체' ? null : dash.data('combo').data.find((d) => d.temp === WX.wt && d.humid === WX.wh) || null;
-    const sigUp = [...tRows, ...hRows].filter((d) => +d.adj_resid >= 1.96);
-    const strong = sigUp.filter((d) => +d.lift >= 1.2);
-    const level = strong.length ? 'critical' : sigUp.length || (combo && +combo.lift >= 1.5) ? 'warn' : 'normal';
-    // Candidate list: significant rises first (largest residual), then the combo's top type, then other rises by Lift.
-    const seen = new Set(); const picks = [];
-    const add = (topic, item) => { if (seen.has(+topic) || picks.length >= 3) return; seen.add(+topic); picks.push(item); };
-    sigUp.slice().sort((a, b) => +b.adj_resid - +a.adj_resid).forEach((d) => add(d.topic, { topic: +d.topic, kind: 'sig', row: d }));
-    if (combo) add(combo.topic, { topic: +combo.topic, kind: 'combo', row: combo });
-    tRows.slice().sort((a, b) => +b.lift - +a.lift).filter((d) => +d.lift > 1).forEach((d) => add(d.topic, { topic: +d.topic, kind: 'trend', row: d }));
-    return { tRows, hRows, combo, sigUp, strong, level, picks, n: combo ? +combo.cell_n : +(tRows[0] || {}).band_n };
-  };
-
-  const LEVEL = {
-    critical: { name: '중점 점검', color: 'var(--cds-chart-status-critical)' },
-    warn: { name: '주의', color: 'var(--color-warn)' },
-    normal: { name: '평소 수준', color: 'var(--cds-chart-muted)' },
-  };
-
-  dash.draw('status', (el) => {
-    const st = WX.status('cells', 'combo', 'topics');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '판정에 필요한 데이터를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const a = WX.assess();
-    const titles = WX.titles();
-    const L = LEVEL[a.level];
-    el.className = `status ${a.level}`;
-    const cond = WX.wh === '전체' ? WX.short(WX.wt) : `${WX.short(WX.wt)} · ${WX.short(WX.wh)}`;
-    const lvl = mk('p', 'lvl'); const dot = mk('i'); dot.style.background = L.color; lvl.append(dot, L.name);
-    const n = mk('p', 'n');
-    const nv = mk('span', null, d3.format(',')(a.n));
-    if (a.combo) mark(nv, 'combo', 'cell_n', { temp: WX.wt, humid: WX.wh }); else mark(nv, 'cells', 'band_n', { variable: '온도', band: WX.wt, topic: 1 });
-    n.append(`${cond} 조건의 사고 `, nv, '건 기준');
-    const say = mk('p', 'say');
-    const why = mk('p', 'why');
-    if (a.level === 'critical' || (a.level === 'warn' && a.sigUp.length)) {
-      const pool = a.level === 'critical' ? a.strong : a.sigUp;
-      const top = pool.slice().sort((x, y) => +y.adj_resid - +x.adj_resid)[0];
-      const t = titles.get(String(top.topic));
-      const lv = mark(mk('b', null, `${(+top.lift).toFixed(2)}배`), 'cells', 'lift', { variable: top.variable, band: top.band, topic: top.topic });
-      const uniq = new Set(a.sigUp.map((d) => +d.topic)).size;
-      if (a.level === 'critical') {
-        say.append(`${WX.short(top.band)}에서는 `, mk('b', null, t.title), ` 사고의 비율이 평소의 `, lv, `로, 우연으로 보기 어려운 수준으로 늘었습니다.`);
-        why.textContent = `기온·습도 구간에서 평소보다 유의하게 늘어난 유형 ${uniq}개 (조정잔차 +1.96 이상).`;
-      } else {
-        say.append(`${WX.short(top.band)}에서 `, mk('b', null, t.title), ` 사고가 평소의 `, lv, `로 늘었습니다. 통계적으로는 유의하지만 늘어난 폭은 작습니다.`);
-        why.textContent = `유의하게 늘어난 유형 ${uniq}개, 모두 평소의 1.2배 미만.`;
-      }
-    } else if (a.level === 'warn') {
-      const t = titles.get(String(a.combo.topic));
-      const lv = mark(mk('b', null, `${(+a.combo.lift).toFixed(2)}배`), 'combo', 'lift', { temp: WX.wt, humid: WX.wh });
-      say.append(`이 조합에서는 `, mk('b', null, t.title), ` 사고가 평소의 `, lv, `로 가장 많이 늘었습니다.`);
-      why.textContent = `다만 기온·습도 각각에서는 유의하게 늘어난 유형이 없고, 이 조합의 사고 수가 ${d3.format(',')(a.n)}건이라 참고용입니다.`;
-    } else {
-      say.textContent = '원인 유형의 구성이 평소와 비슷합니다. 특정 유형이 유의하게 늘지 않았습니다.';
-      why.textContent = '사고가 없다는 뜻은 아닙니다. 전체에서 많은 유형(이동 중 넘어짐, 거푸집·비계)은 어느 날씨에나 많습니다.';
-    }
-    const kids = [lvl, say, why, n];
-    if (a.n < 1000) kids.push(mk('p', 'warn', `사고 ${d3.format(',')(a.n)}건으로 작은 조건이라 몇 건 차이로도 배수가 크게 달라집니다.`));
-    el.replaceChildren(...kids);
-  });
-
-  dash.draw('checks', (el) => {
-    const st = WX.status('cells', 'combo', 'topics');
-    if (st !== 'ok') { el.replaceChildren(); return; }
-    const a = WX.assess();
-    const titles = WX.titles();
-    if (!a.picks.length) { el.replaceChildren(mk('h3', null, '먼저 점검할 사고 유형'), mk('p', 'sub', '이 조건에서 평소보다 늘어난 유형이 없습니다.')); return; }
-    const cards = a.picks.map((p, i) => {
-      const t = titles.get(String(p.topic));
-      const c = mk('div', 'chk');
-      const body = mk('div');
-      body.append(mk('p', 'tt', `T${t.topic} ${t.title}`));
-      const src = mk('p', 'src');
-      const mx = mk('div', 'mx');
-      const lv = mk('b', null, `×${(+p.row.lift).toFixed(2)}`);
-      if (p.kind === 'combo') {
-        mark(lv, 'combo', 'lift', { temp: WX.wt, humid: WX.wh });
-        src.textContent = `온도 × 습도 조합에서 가장 많이 늘어난 유형 (${d3.format(',')(+p.row.cell_n)}건)`;
-        mx.append(lv, mk('br'), mk('span', 'badge ref', '참고'));
-      } else {
-        mark(lv, 'cells', 'lift', { variable: p.row.variable, band: p.row.band, topic: p.row.topic });
-        const via = p.row.variable === '온도' ? '기온' : '습도';
-        src.textContent = `${via} '${WX.short(p.row.band)}'에서 ${(+p.row.share * 100).toFixed(1)}% (평소 ${(+p.row.base_share * 100).toFixed(1)}%)`;
-        mx.append(lv, mk('br'), mk('span', p.kind === 'sig' ? 'badge on' : 'badge', p.kind === 'sig' ? '유의↑' : '경향'));
-      }
-      body.append(src);
-      const ol = mk('ol', 'terms'); mark(ol, 'topics', 'keywords', { topic: t.topic });
-      String(t.keywords).split(',').slice(0, 6).forEach((w, j) => { const li = mk('li'); li.append(mk('span', null, String(j + 1)), w.trim()); ol.append(li); });
-      c.append(mk('span', 'no', String(i + 1)), body, mx, ol);
-      return c;
-    });
-    el.replaceChildren(mk('h3', null, a.level === 'normal' ? '평소보다 조금 많았던 유형 (유의하지 않음)' : '먼저 점검할 사고 유형'), ...cards, mk('p', 'sub', '단어는 그 유형의 서술에 자주 나온 상위 키워드입니다.'));
-  });
-
-  const rankDraw = (name, v, key) => dash.draw(name, (el) => {
-    if (WX.status('cells', 'topics') !== 'ok') { el.replaceChildren(); return; }
-    const band = WX[key];
-    if (band === '전체') { el.replaceChildren(mk('h3', null, '습도 구분 없음'), mk('p', 'sub', '습도를 고르면 그 습도 구간에서의 순위가 여기에 나옵니다.')); return; }
-    const titles = WX.titles();
-    const rows = dash.data('cells').data.filter((d) => d.variable === v && d.band === band).sort((a, b) => +b.lift - +a.lift);
-    if (!rows.length) { el.replaceChildren(); return; }
-    const h = mk('h3', null, `${v === '온도' ? '기온' : '습도'}만 보면: ${band}, ${d3.format(',')(+rows[0].band_n)}건`);
-    const list = rows.map((d) => {
-      const r = mk('div', 'rrow');
-      const t = titles.get(String(d.topic));
-      const nm = mk('span', 'nm', `T${d.topic} ${t ? t.title : ''}`); nm.title = nm.textContent;
-      const bar = mk('span', 'bar'); const i = mk('i');
-      const dv = Math.max(-1, Math.min(1, (+d.lift - 1) / 0.75));
-      i.style.left = dv >= 0 ? '50%' : `${50 + dv * 50}%`; i.style.width = `${Math.abs(dv) * 50}%`;
-      const ar = +d.adj_resid;
-      i.style.background = ar >= 1.96 ? WX.UP : ar <= -1.96 ? WX.DOWN : 'var(--cds-chart-muted)';
-      bar.append(i);
-      const lv = mark(mk('span', 'lv', `×${(+d.lift).toFixed(2)}`), 'cells', 'lift', { variable: v, band, topic: d.topic });
-      const bd = mk('span', 'badge' + (ar >= 1.96 ? ' on' : ar <= -1.96 ? ' dn' : ''), ar >= 1.96 ? '유의↑' : ar <= -1.96 ? '유의↓' : '–');
-      r.title = `${d.count}건 (${(+d.share * 100).toFixed(1)}%), 평소 ${(+d.base_share * 100).toFixed(1)}%, 조정잔차 ${(ar >= 0 ? '+' : '') + ar.toFixed(2)}`;
-      r.append(nm, bar, lv, bd);
-      return r;
-    });
-    el.replaceChildren(h, ...list);
-  });
-  rankDraw('rank-temp', '온도', 'wt');
-  rankDraw('rank-hum', '습도', 'wh');
-
-  dash.draw('weather-extra', (el) => {
-    const s = dash.data('patterns');
-    if (s.status !== 'ok') { el.replaceChildren(); return; }
-    const hits = s.data.filter((d) => d.band === WX.wt && +d.p < 0.05);
-    if (!hits.length) { el.replaceChildren(); return; }
-    el.replaceChildren(mk('h3', null, '단어 네트워크에서도 확인된 차이'), ...hits.map((d) => {
-      const p = mk('p');
-      const r = mark(mk('b', null, `${(+d.ratio).toFixed(2)}배`), 'patterns', 'ratio', { pattern: d.pattern, band: d.band });
-      p.append(`${d.pattern}: 다른 기온 구간의 `, r, `로 ${+d.ratio > 1 ? '더 자주' : '더 드물게'} 나타남 (p = ${WX.fmtP(+d.p)})`);
-      return p;
-    }));
-  });
-
-  // ---------- topic bubbles (circle packing, grouped)
-  dash.draw('bubbles', (el) => {
-    const st = WX.status('topics');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '원인 유형 데이터를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const rows = dash.data('topics').data;
-    const W = el.clientWidth || 480, H = Math.max(300, Math.min(420, W * 0.82));
-    const root = d3.hierarchy({ children: WX.GROUPS.map((g) => ({ name: g, children: rows.filter((r) => r.group === g) })) })
-      .sum((d) => (d.n ? +d.n : 0));
-    d3.pack().size([W, H]).padding((d) => (d.depth === 0 ? 14 : 5))(root);
-    el.replaceChildren();
-    const tip = WX.tip(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
-      .attr('role', 'img').attr('aria-label', '원인 유형 10개의 비중을 원 크기로 나타낸 그림');
-    svg.selectAll('circle.grp').data(root.children).join('circle').attr('class', 'grp')
-      .attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('r', (d) => d.r)
-      .style('fill', 'none').style('stroke', 'var(--cds-chart-grid)').style('stroke-dasharray', '3 3');
-    const leaf = svg.selectAll('g.leaf').data(root.leaves()).join('g').attr('class', 'leaf')
-      .attr('transform', (d) => `translate(${d.x},${d.y})`).style('cursor', 'pointer')
-      .attr('tabindex', 0).attr('role', 'button')
-      .attr('aria-label', (d) => `T${d.data.topic} ${d.data.title}, ${(+d.data.share * 100).toFixed(1)}%`);
-    leaf.append('circle').attr('r', (d) => d.r)
-      .style('fill', (d) => WX.gcolor(d.data.group))
-      .style('fill-opacity', (d) => (+d.data.topic === WX.topic ? 1 : 0.55))
-      .style('stroke', (d) => (+d.data.topic === WX.topic ? 'var(--color-fg)' : 'none')).style('stroke-width', 2);
-    leaf.append('text').attr('text-anchor', 'middle').attr('dy', (d) => (d.r > 30 ? '-0.2em' : '0.35em'))
-      .style('fill', 'var(--color-fg)').style('font-weight', 700).text((d) => `T${d.data.topic}`);
-    leaf.filter((d) => d.r > 30).append('text').attr('text-anchor', 'middle').attr('dy', '1.1em')
-      .style('fill', 'var(--color-fg)').text((d) => `${(+d.data.share * 100).toFixed(1)}%`);
-    const pick = (d) => { WX.topic = +d.data.topic; dash.draw('bubbles'); dash.draw('topic-panel'); dash.draw('stack'); };
-    leaf.on('click', (ev, d) => pick(d)).on('keydown', (ev, d) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(d); } })
-      .on('pointermove', (ev, d) => tip.show(ev, [`T${d.data.topic} ${d.data.title}`, `${d3.format(',')(+d.data.n)}건 · ${(+d.data.share * 100).toFixed(1)}%`, d.data.group]))
-      .on('pointerleave', () => tip.hide());
-  });
-
-  // ---------- selected topic panel
-  dash.draw('topic-panel', (el) => {
-    const st = WX.status('topics', 'cells');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '유형 상세를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const t = WX.titles().get(String(WX.topic));
-    if (!t) { el.replaceChildren(); return; }
-    const head = document.createElement('div');
-    const eb = document.createElement('p'); eb.className = 'eyebrow'; eb.textContent = `T${t.topic} · ${t.group}`;
-    const ti = document.createElement('p'); ti.className = 'pt'; ti.textContent = t.title;
-    head.append(eb, ti);
-    const stats = document.createElement('div'); stats.className = 'stats';
-    const stat = (val, lab, field) => {
-      const d = document.createElement('div'); const v = document.createElement('span'); v.className = 'v';
-      Object.assign(v.dataset, { source: 'topics', field, where: WX.where({ topic: t.topic }) }); v.textContent = val;
-      const l = document.createElement('span'); l.className = 'l'; l.textContent = lab; d.append(v, l); return d;
-    };
-    stats.append(stat(d3.format(',')(+t.n), '사고 수', 'n'), stat(`${(+t.share * 100).toFixed(1)}%`, '전체 중 비중', 'share'));
-    const kh = document.createElement('h3'); kh.textContent = '상위 키워드 (LDA 확률 순)';
-    const ol = document.createElement('ol'); ol.className = 'terms';
-    Object.assign(ol.dataset, { source: 'topics', field: 'keywords', where: WX.where({ topic: t.topic }) });
-    String(t.keywords).split(',').map((s) => s.trim()).forEach((w, i) => {
-      const li = document.createElement('li'); const n = document.createElement('span'); n.textContent = i + 1;
-      li.append(n, w); li.style.opacity = String(1 - i * 0.05); ol.append(li);
-    });
-    const lh = document.createElement('h3'); lh.textContent = '기온 구간별 Lift (1 = 평소)';
-    const box = document.createElement('div'); box.className = 'viz'; box.style.minHeight = '150px';
-    el.replaceChildren(head, stats, kh, ol, lh, box);
-    const rows = dash.data('cells').data.filter((d) => d.variable === '온도' && +d.topic === +t.topic).sort((a, b) => +a.band_order - +b.band_order);
-    const W = box.clientWidth || 420, rh = 26, lab = 52, H = rows.length * rh + 6;
-    const ext = Math.max(0.5, d3.max(rows, (d) => Math.abs(+d.lift - 1)) * 1.15);
-    const x = d3.scaleLinear().domain([1 - ext, 1 + ext]).range([lab, W - 52]);
-    const tip = WX.tip(box);
-    const svg = d3.select(box).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
-      .attr('role', 'img').attr('aria-label', `T${t.topic}의 기온 구간별 Lift`);
-    svg.append('line').attr('x1', x(1)).attr('x2', x(1)).attr('y1', 0).attr('y2', H).style('stroke', 'var(--cds-chart-reference)');
-    const g = svg.selectAll('g').data(rows).join('g').attr('transform', (d, i) => `translate(0,${i * rh + 3})`);
-    g.append('text').attr('class', 'ink').attr('y', rh / 2).attr('dy', '0.35em').text((d) => WX.short(d.band));
-    g.append('rect').attr('x', (d) => Math.min(x(1), x(+d.lift))).attr('y', 5).attr('height', rh - 10)
-      .attr('width', (d) => Math.max(1, Math.abs(x(+d.lift) - x(1)))).attr('rx', 2)
-      .style('fill', (d) => (+d.adj_resid >= 1.96 ? WX.UP : +d.adj_resid <= -1.96 ? WX.DOWN : 'var(--cds-chart-muted)'));
-    g.append('text').attr('x', (d) => Math.max(x(1), x(+d.lift)) + 6).attr('y', rh / 2).attr('dy', '0.35em')
-      .attr('data-source', 'cells').attr('data-field', 'lift').attr('data-where', (d) => WX.where({ variable: '온도', band: d.band, topic: d.topic }))
-      .text((d) => (+d.lift).toFixed(2));
-    g.append('rect').attr('width', W).attr('height', rh).style('fill', 'transparent')
-      .on('pointermove', (ev, d) => tip.show(ev, [`${d.band} × T${d.topic}`, `${d.count}건 / ${d3.format(',')(+d.band_n)}건 (${(+d.share * 100).toFixed(1)}%)`, `Lift ${(+d.lift).toFixed(2)} · 조정잔차 ${(+d.adj_resid >= 0 ? '+' : '') + (+d.adj_resid).toFixed(2)}`]))
-      .on('pointerleave', () => tip.hide());
-  });
-
-  // ---------- 100% stacked composition
-  dash.draw('stack', (el) => {
-    const st = WX.status('cells', 'topics');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '구간별 데이터를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const titles = WX.titles();
-    const cells = dash.data('cells').data.filter((d) => d.variable === WX.v);
-    const bands = [...new Map(cells.slice().sort((a, b) => +a.band_order - +b.band_order).map((d) => [d.band, +d.band_n])).entries()];
-    const topics = [...titles.values()].sort((a, b) => +a.topic - +b.topic);
-    const total = { band: '전체', n: null, parts: topics.map((t) => ({ topic: +t.topic, share: +cells.find((c) => +c.topic === +t.topic).base_share })) };
-    const rows = [total, ...bands.map(([b, n]) => ({ band: b, n, parts: topics.map((t) => { const c = cells.find((x) => x.band === b && +x.topic === +t.topic); return { topic: +t.topic, share: +c.share, c }; }) }))];
-    const W = el.clientWidth || 640, lab = Math.min(120, W * 0.22), rh = 36, H = rows.length * rh + 26;
-    const x = d3.scaleLinear().domain([0, 1]).range([lab, W - 4]);
-    el.replaceChildren();
-    const tip = WX.tip(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
-      .attr('role', 'img').attr('aria-label', `${WX.v} 구간별 원인 유형 구성 비율`);
-    const g = svg.selectAll('g.row').data(rows).join('g').attr('class', 'row').attr('transform', (d, i) => `translate(0,${i * rh + (i ? 8 : 0)})`);
-    g.append('text').attr('class', 'ink').attr('y', rh / 2).attr('dy', '-0.1em').style('font-weight', (d) => (d.n ? 400 : 700)).text((d) => WX.short(d.band));
-    g.filter((d) => d.n).append('text').attr('y', rh / 2).attr('dy', '1.05em').text((d) => `${d3.format(',')(d.n)}건`);
-    g.each(function (row) {
-      let acc = 0;
-      const segs = row.parts.map((p) => { const s = { ...p, x0: acc, x1: acc + p.share }; acc += p.share; return s; });
-      const gg = d3.select(this);
-      const seg = gg.selectAll('g.seg').data(segs).join('g').attr('class', 'seg');
-      seg.append('rect').attr('x', (d) => x(d.x0)).attr('width', (d) => Math.max(0, x(d.x1) - x(d.x0) - 1)).attr('y', 4).attr('height', rh - 8)
-        .style('fill', (d) => WX.gcolor(titles.get(String(d.topic)).group))
-        .style('fill-opacity', (d) => (d.topic === WX.topic ? 1 : 0.38));
-      seg.filter((d) => x(d.x1) - x(d.x0) > 30).append('text').attr('x', (d) => (x(d.x0) + x(d.x1)) / 2).attr('y', rh / 2).attr('dy', '0.35em')
-        .attr('text-anchor', 'middle').style('fill', 'var(--color-fg)').style('font-weight', (d) => (d.topic === WX.topic ? 700 : 400))
-        .text((d) => (x(d.x1) - x(d.x0) > 58 ? `T${d.topic} ${(d.share * 100).toFixed(0)}%` : `T${d.topic}`));
-      seg.on('pointermove', (ev, d) => {
-        const t = titles.get(String(d.topic));
-        const lines = [`T${d.topic} ${t.title}`, `${WX.short(row.band)}: ${(d.share * 100).toFixed(1)}%`];
-        if (d.c) lines.push(`전체 ${(+d.c.base_share * 100).toFixed(1)}% · Lift ${(+d.c.lift).toFixed(2)}`);
-        tip.show(ev, lines);
-      }).on('pointerleave', () => tip.hide())
-        .on('click', (ev, d) => { WX.topic = d.topic; dash.draw('stack'); dash.draw('bubbles'); dash.draw('topic-panel'); }).style('cursor', 'pointer');
-    });
-    svg.append('g').attr('transform', `translate(0,${H - 16})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('.0%')).tickSize(0))
-      .call((a) => a.select('.domain').remove());
-  });
-
-  // ---------- Termite-style dot matrix
-  dash.draw('dots', (el) => {
-    const st = WX.status('cells', 'topics');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '조정잔차 데이터를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const titles = WX.titles();
-    const cells = dash.data('cells').data.filter((d) => d.variable === WX.v);
-    const bands = [...new Set(cells.slice().sort((a, b) => +a.band_order - +b.band_order).map((d) => d.band))];
-    const topics = [...titles.values()].map((t) => +t.topic).sort((a, b) => a - b);
-    const lab = 64, W = Math.max(560, el.clientWidth || 640), top = 44, ch = 46, H = top + bands.length * ch + 6;
-    const x = d3.scalePoint().domain(topics).range([lab + 22, W - 22]);
-    const rMax = Math.min(20, (x.step() / 2) - 2);
-    const r = d3.scaleSqrt().domain([0, d3.max(cells, (d) => +d.share)]).range([0, rMax]);
-    el.replaceChildren();
-    const tip = WX.tip(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).style('min-width', '560px')
-      .attr('role', 'img').attr('aria-label', `${WX.v} 구간 × 원인 유형의 비율과 조정잔차`);
-    svg.selectAll('text.col').data(topics).join('text').attr('class', 'col ink').attr('x', (d) => x(d)).attr('y', 14).attr('text-anchor', 'middle').style('font-weight', 700).text((d) => `T${d}`);
-    svg.selectAll('text.col2').data(topics).join('text').attr('x', (d) => x(d)).attr('y', 30).attr('text-anchor', 'middle')
-      .text((d) => { const s = titles.get(String(d)).title; return s.length > 5 ? `${s.slice(0, 4)}…` : s; });
-    const row = svg.selectAll('g.r').data(bands).join('g').attr('class', 'r').attr('transform', (d, i) => `translate(0,${top + i * ch + ch / 2})`);
-    row.append('line').attr('x1', lab).attr('x2', W).style('stroke', 'var(--cds-chart-grid)');
-    row.append('text').attr('class', 'ink').attr('dy', '0.35em').text((d) => WX.short(d));
-    const c = row.selectAll('g.c').data((b) => cells.filter((d) => d.band === b)).join('g').attr('class', 'c').attr('transform', (d) => `translate(${x(+d.topic)},0)`);
-    c.append('circle').attr('r', (d) => Math.max(2, r(+d.share)))
-      .attr('data-source', 'cells').attr('data-field', 'adj_resid').attr('data-where', (d) => WX.where({ variable: d.variable, band: d.band, topic: d.topic }))
-      .style('fill', (d) => (+d.adj_resid >= 0 ? WX.UP : WX.DOWN))
-      .style('fill-opacity', (d) => 0.12 + Math.min(1, Math.abs(+d.adj_resid) / 4) * 0.8)
-      .style('stroke', (d) => (Math.abs(+d.adj_resid) >= 1.96 ? 'var(--color-fg)' : 'none')).style('stroke-width', 2);
-    c.append('circle').attr('r', rMax + 2).style('fill', 'transparent')
-      .on('pointermove', (ev, d) => tip.show(ev, [`${d.band} × T${d.topic} ${titles.get(String(d.topic)).title}`, `${d.count}건 (구간의 ${(+d.share * 100).toFixed(1)}%), 기대 ${(+d.expected).toFixed(1)}건`, `조정잔차 ${(+d.adj_resid >= 0 ? '+' : '') + (+d.adj_resid).toFixed(2)} · Lift ${(+d.lift).toFixed(2)}`]))
-      .on('pointerleave', () => tip.hide());
-  });
-
-  dash.draw('sig-list', (el) => {
-    if (WX.status('cells', 'topics') !== 'ok') { el.replaceChildren(); return; }
-    const titles = WX.titles();
-    const sig = dash.data('cells').data.filter((d) => d.variable === WX.v && Math.abs(+d.adj_resid) >= 1.96).sort((a, b) => Math.abs(+b.adj_resid) - Math.abs(+a.adj_resid));
-    if (!sig.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = `${WX.v}에서는 |조정잔차| ≥ 1.96인 칸이 없습니다.`; el.replaceChildren(p); return; }
-    el.replaceChildren(...sig.map((d) => {
-      const s = document.createElement('span'); s.className = 'chip';
-      const up = +d.adj_resid > 0;
-      s.style.borderColor = up ? WX.UP : WX.DOWN;
-      const v = document.createElement('b'); Object.assign(v.dataset, { source: 'cells', field: 'adj_resid', where: WX.where({ variable: d.variable, band: d.band, topic: d.topic }) });
-      v.textContent = (up ? '+' : '') + (+d.adj_resid).toFixed(1);
-      s.append(`${WX.short(d.band)} × T${d.topic} ${titles.get(String(d.topic)).title}  `, v);
-      return s;
-    }));
-  });
-
-  // ---------- 온도 × 습도 grid
   const TEMP = ['한파(0℃이하)', '저온(0~10℃)', '평온(10~20℃)', '고온(20~30℃)', '폭염(30℃이상)'];
   const HUM = ['건조(40%이하)', '적정(40~60%)', '다습(60%이상)'];
-  dash.draw('combo', (el) => {
-    const st = WX.status('combo', 'topics');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '조건별 데이터를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const titles = WX.titles();
-    const rows = dash.data('combo').data;
-    const kids = [document.createElement('div')];
-    HUM.forEach((h) => { const d = document.createElement('div'); d.className = 'h'; d.textContent = h; kids.push(d); });
-    TEMP.forEach((t) => {
-      const rh = document.createElement('div'); rh.className = 'rh'; rh.textContent = WX.short(t); kids.push(rh);
-      HUM.forEach((h) => {
-        const c = rows.find((d) => d.temp === t && d.humid === h);
-        const cell = document.createElement('div'); cell.className = 'cell';
-        if (!c) { cell.textContent = '자료 없음'; kids.push(cell); return; }
-        const a = Math.max(0, Math.min(1, (+c.lift - 1) / 1));
-        cell.style.background = `color-mix(in srgb, ${WX.UP} ${Math.round(a * 32)}%, var(--color-bg))`;
-        const nm = document.createElement('b'); nm.textContent = `T${c.topic} ${titles.get(String(c.topic)) ? titles.get(String(c.topic)).title : ''}`;
-        const lv = document.createElement('span'); lv.className = 'lv';
-        Object.assign(lv.dataset, { source: 'combo', field: 'lift', where: WX.where({ temp: t, humid: h }) });
-        lv.textContent = `×${(+c.lift).toFixed(2)}`;
-        const n = document.createElement('span');
-        Object.assign(n.dataset, { source: 'combo', field: 'cell_n', where: WX.where({ temp: t, humid: h }) });
-        n.textContent = `${d3.format(',')(+c.cell_n)}건`;
-        cell.append(nm, lv, ' · ', n);
+  let D = null;
+  const ST = { v: '온도', n: 'comm' };
+  const diverge = (v, lim) => {
+    const a = Math.min(1, Math.abs(v) / lim);
+    return v >= 0 ? `rgba(216, 74, 63, ${0.08 + a * 0.82})` : `rgba(47, 109, 179, ${0.08 + a * 0.82})`;
+  };
+
+  function heat(id, rows, cols, val, txt, sig, color) {
+    const host = document.getElementById(id);
+    host.style.gridTemplateColumns = `minmax(44px, auto) repeat(${cols.length}, minmax(44px, 1fr))`;
+    const kids = [el('div')];
+    cols.forEach((c) => kids.push(el('div', 'h', c.label)));
+    rows.forEach((r) => {
+      kids.push(el('div', 'rh', r.label));
+      cols.forEach((c) => {
+        const v = val(r, c);
+        const cell = el('div', 'c' + (v != null && sig(r, c) ? ' sig' : ''), v == null ? '' : txt(v, r, c));
+        if (v != null) { cell.style.background = color(v); if (Math.abs(v) > 3 || (color === ratioColor && v > 1.6)) cell.style.color = '#fff'; }
         kids.push(cell);
       });
     });
-    el.replaceChildren(...kids);
-  });
+    host.replaceChildren(...kids);
+  }
+  const ratioColor = (v) => `rgba(216, 74, 63, ${Math.max(0.05, Math.min(0.9, (v - 1) / 0.9))})`;
 
-  // ---------- co-occurrence network
-  dash.draw('net', (el) => {
-    const st = WX.status('net_nodes', 'net_edges');
-    if (st !== 'ok') { if (st === 'error') WX.fail(el, '네트워크 데이터를 불러오지 못했습니다.'); else el.replaceChildren(); return; }
-    const nodes = dash.data('net_nodes').data.map((d) => ({ ...d, x: +d.x, y: +d.y, df: +d.df, community: +d.community }));
-    const byWord = new Map(nodes.map((n) => [n.word, n]));
-    const edges = dash.data('net_edges').data.filter((e) => byWord.has(e.source) && byWord.has(e.target));
-    const W = el.clientWidth || 720, H = Math.max(360, Math.min(520, W * 0.62)), pad = 30;
-    const sx = d3.scaleLinear().domain(d3.extent(nodes, (n) => n.x)).range([pad, W - pad]);
-    const sy = d3.scaleLinear().domain(d3.extent(nodes, (n) => n.y)).range([H - pad, pad]);
-    const rr = d3.scaleSqrt().domain([0, d3.max(nodes, (n) => n.df)]).range([4, W < 500 ? 16 : 24]);
-    const mode = WX.net;
-    const ecol = (e) => {
-      if (mode === 'all') return 'var(--cds-chart-muted)';
-      const r = +e[`${mode}_ratio`];
-      return r >= 1.25 ? WX.UP : r <= 0.8 ? WX.DOWN : 'var(--cds-chart-grid)';
-    };
-    const wmax = d3.max(edges, (e) => +e.weight);
-    const ewid = (e) => (mode === 'all' ? 0.8 + 5 * (+e.weight / wmax) : 0.8 + 0.9 * +e[`${mode}_per100`]);
-    el.replaceChildren();
-    const tip = WX.tip(el);
-    const svg = d3.select(el).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
-      .attr('role', 'img').attr('aria-label', '사고 원인 서술의 단어 동시출현 네트워크');
-    const eg = svg.append('g');
-    const line = eg.selectAll('line.e').data(edges).join('line').attr('class', 'e')
-      .attr('x1', (e) => sx(byWord.get(e.source).x)).attr('y1', (e) => sy(byWord.get(e.source).y))
-      .attr('x2', (e) => sx(byWord.get(e.target).x)).attr('y2', (e) => sy(byWord.get(e.target).y))
-      .style('stroke', ecol).style('stroke-width', ewid).style('stroke-linecap', 'round')
-      .style('stroke-opacity', (e) => (mode === 'all' ? 0.55 : ecol(e) === 'var(--cds-chart-grid)' ? 0.9 : 0.95));
-    eg.selectAll('line.hit').data(edges).join('line').attr('class', 'hit')
-      .attr('x1', (e) => sx(byWord.get(e.source).x)).attr('y1', (e) => sy(byWord.get(e.source).y))
-      .attr('x2', (e) => sx(byWord.get(e.target).x)).attr('y2', (e) => sy(byWord.get(e.target).y))
-      .style('stroke', 'transparent').style('stroke-width', 10)
-      .on('pointermove', (ev, e) => {
-        const lines = [`${e.source} – ${e.target}`, `전체 동시출현 ${d3.format(',')(+e.weight)}건 · NPMI ${(+e.npmi).toFixed(2)}`];
-        if (mode !== 'all') lines.push(`${mode === 'cold' ? '한파' : '폭염'} 100건당 ${(+e[`${mode}_per100`]).toFixed(2)} vs 나머지 ${(+e[`${mode}_rest_per100`]).toFixed(2)} (×${(+e[`${mode}_ratio`]).toFixed(2)})`);
-        tip.show(ev, lines);
-      }).on('pointerleave', () => tip.hide());
-    const ng = svg.selectAll('g.n').data(nodes).join('g').attr('class', 'n').attr('transform', (n) => `translate(${sx(n.x)},${sy(n.y)})`);
-    ng.append('circle').attr('r', (n) => rr(n.df))
-      .style('fill', (n) => dash.colors[(n.community - 1) % dash.colors.length]).style('fill-opacity', mode === 'all' ? 0.9 : 0.35)
-      .style('stroke', 'var(--color-bg)').style('stroke-width', 1.5);
-    ng.append('text').attr('text-anchor', 'middle').attr('dy', (n) => (rr(n.df) > 15 ? '0.35em' : `${-rr(n.df) - 4}px`))
-      .style('fill', 'var(--color-fg)').style('font-weight', (n) => (rr(n.df) > 15 ? 700 : 400)).style('paint-order', 'stroke')
-      .style('stroke', 'var(--color-panel)').style('stroke-width', (n) => (rr(n.df) > 15 ? 0 : 3)).text((n) => n.word);
-    ng.on('pointermove', (ev, n) => {
-      const nb = new Set([n.word]);
-      edges.forEach((e) => { if (e.source === n.word) nb.add(e.target); if (e.target === n.word) nb.add(e.source); });
-      ng.style('opacity', (m) => (nb.has(m.word) ? 1 : 0.25));
-      line.style('opacity', (e) => (e.source === n.word || e.target === n.word ? 1 : 0.12));
-      tip.show(ev, [n.word, `${n.community_name} 묶음`, `등장 문서 ${d3.format(',')(n.df)}건 · 연결 ${n.degree}개`, `매개중심성 ${(+n.betweenness).toFixed(2)}`]);
-    }).on('pointerleave', () => { ng.style('opacity', 1); line.style('opacity', 1); tip.hide(); });
-  });
+  function drawCos() {
+    [['hm-cos-t', '온도', TEMP], ['hm-cos-h', '습도', HUM]].forEach(([id, v, labels]) => {
+      const rows = D.cosine.filter((r) => r.variable === v);
+      const get = (a, b) => rows.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+      heat(id, labels.map((l) => ({ label: short(l), key: l })), labels.map((l) => ({ label: short(l), key: l })),
+        (r, c) => (r.key === c.key ? null : +get(r.key, c.key).ratio),
+        (x, r, c) => `${x.toFixed(2)}${+get(r.key, c.key).p < 0.05 ? '*' : ''}`,
+        (r, c) => +get(r.key, c.key).p < 0.05, ratioColor);
+    });
+    const t = D.cosine.filter((r) => r.variable === '온도');
+    const sig = t.filter((r) => +r.p < 0.05);
+    const top = t.slice().sort((a, b) => +b.ratio - +a.ratio)[0];
+    document.getElementById('t-cos').textContent = `기온 구간 10쌍 중 ${sig.length}쌍이 우연보다 다르고, 가장 큰 차이는 ${short(top.a)}–${short(top.b)} ${(+top.ratio).toFixed(2)}배입니다. ${sig.every((r) => r.a === TEMP[0] || r.b === TEMP[0]) ? '유의한 쌍은 모두 한파가 들어간 쌍입니다.' : ''}`;
+  }
 
-  dash.draw('net-legend', (el) => {
-    if (WX.status('net_nodes') !== 'ok') { el.replaceChildren(); return; }
-    const m = new Map(dash.data('net_nodes').data.map((d) => [+d.community, d.community_name]));
-    el.replaceChildren(...[...m.entries()].sort((a, b) => a[0] - b[0]).map(([c, nm]) => {
-      const s = document.createElement('span'); const i = document.createElement('i'); i.style.background = dash.colors[(c - 1) % dash.colors.length];
-      s.append(i, nm); return s;
-    }));
-  });
+  function drawK() {
+    const host = document.getElementById('v-k');
+    const rows = D.coherence.map((r) => ({ k: +r.k, m: +r.cv_mean, sd: +r.cv_sd, s: +r.stability }));
+    const W = sizeOf(host), H = 240, mg = { t: 14, r: 46, b: 30, l: 46 };
+    const x = d3.scalePoint().domain(rows.map((r) => r.k)).range([mg.l, W - mg.r]).padding(0.3);
+    const y = d3.scaleLinear().domain([d3.min(rows, (r) => r.m - r.sd) - 0.005, d3.max(rows, (r) => r.m + r.sd) + 0.005]).nice().range([H - mg.b, mg.t]);
+    const y2 = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.s) * 1.15]).range([H - mg.b, mg.t]);
+    const K = +D.summary.find((r) => r.key === 'k').value;
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '토픽 수별 C_v와 안정성');
+    svg.append('g').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('.3f')).tickSize(-(W - mg.l - mg.r)))
+      .call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('stroke', '#edf0f3')).call((g) => g.selectAll('text').attr('fill', 'var(--muted)').style('font-size', '11px'));
+    svg.append('g').attr('transform', `translate(${W - mg.r},0)`).call(d3.axisRight(y2).ticks(4).tickFormat(d3.format('.2f')))
+      .call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').remove()).call((g) => g.selectAll('text').attr('fill', '#e0862f').style('font-size', '11px'));
+    svg.append('g').attr('transform', `translate(0,${H - mg.b})`).call(d3.axisBottom(x).tickSize(0).tickPadding(8))
+      .call((g) => g.select('.domain').attr('stroke', '#d5dbe1')).call((g) => g.selectAll('text').attr('fill', 'var(--muted)').style('font-size', '11px'));
+    svg.append('line').attr('x1', x(K)).attr('x2', x(K)).attr('y1', mg.t).attr('y2', H - mg.b).attr('stroke', '#d84a3f').attr('stroke-dasharray', '4 4');
+    svg.selectAll('line.e').data(rows).join('line').attr('x1', (r) => x(r.k)).attr('x2', (r) => x(r.k)).attr('y1', (r) => y(r.m - r.sd)).attr('y2', (r) => y(r.m + r.sd)).attr('stroke', '#9aa5ae');
+    svg.append('path').attr('d', d3.line().x((r) => x(r.k)).y((r) => y2(r.s))(rows)).attr('fill', 'none').attr('stroke', '#e0862f').attr('stroke-width', 1.8).attr('stroke-dasharray', '5 3');
+    svg.append('path').attr('d', d3.line().x((r) => x(r.k)).y((r) => y(r.m))(rows)).attr('fill', 'none').attr('stroke', '#0b5f63').attr('stroke-width', 2);
+    svg.selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.k)).attr('cy', (r) => y(r.m)).attr('r', (r) => (r.k === K ? 6 : 3.5))
+      .attr('fill', (r) => (r.k === K ? '#d84a3f' : '#fff')).attr('stroke', '#0b5f63').attr('stroke-width', 2)
+      .on('pointermove', (ev, r) => tip.show(ev, [`k = ${r.k}`, `C_v ${r.m.toFixed(4)} ± ${r.sd.toFixed(4)}`, `안정성 ${r.s.toFixed(3)}`])).on('pointerleave', () => tip.hide());
+    legendInto('l-k', [{ name: 'C_v 평균 (세로선 = ±표준편차)', color: '#0b5f63' }, { name: '시드 간 안정성 (오른쪽 축)', color: '#e0862f' }]);
+    const r = rows.find((q) => q.k === K);
+    document.getElementById('t-k').textContent = `C_v 평균이 가장 높고 안정성 기준(0.3)도 넘는 k = ${K}를 골랐습니다 (C_v ${r.m.toFixed(3)}, 안정성 ${r.s.toFixed(3)}).`;
+  }
 
-  dash.draw('net-note', (el) => {
-    if (WX.status('net_edges') !== 'ok' || WX.net === 'all') { el.textContent = WX.net === 'all' ? '선 굵기 = 전체 동시출현 건수' : ''; return; }
-    const k = WX.net;
-    const e = dash.data('net_edges').data;
-    const up = e.filter((d) => +d[`${k}_ratio`] >= 1.25).sort((a, b) => +b[`${k}_ratio`] - +a[`${k}_ratio`]);
-    const dn = e.filter((d) => +d[`${k}_ratio`] <= 0.8).length;
-    el.textContent = `${k === 'cold' ? '한파' : '폭염'}: 강해진 연결 ${up.length}개, 약해진 연결 ${dn}개. 가장 강해진 쌍은 ${up.slice(0, 3).map((d) => `${d.source}–${d.target}`).join(', ')}.`;
-  });
-
-  dash.draw('pattern-rows', (el) => {
-    const s = dash.data('patterns');
-    if (s.status !== 'ok') { el.replaceChildren(); return; }
-    el.replaceChildren(...s.data.map((d) => {
-      const tr = document.createElement('tr');
-      tr.dataset.key = `${encodeURIComponent(d.pattern)},${encodeURIComponent(d.band)}`;
-      const hit = +d.p < 0.05;
-      [[d.pattern, ''], [d.band, ''], [d.count, 'r'], [(+d.band_pct).toFixed(2), 'r'], [(+d.rest_pct).toFixed(2), 'r'], [(+d.ratio).toFixed(2), 'r'], [WX.fmtP(+d.p), 'r']].forEach(([v, c], i) => {
-        const td = document.createElement('td'); td.textContent = v; td.className = c;
-        if (hit && i >= 5) td.classList.add('hit');
-        tr.append(td);
-      });
+  function drawTopics() {
+    document.querySelector('#tb-topics tbody').replaceChildren(...D.topics.map((t, i) => {
+      const tr = el('tr');
+      const nm = el('td'); const sw = el('b'); sw.style.cssText = `display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${TOPIC_COLORS[i % TOPIC_COLORS.length]}`; nm.append(sw, t.name);
+      const kw = el('td'); const box = el('div', 'kw'); String(t.words).split(',').forEach((w) => box.append(el('span', null, w.trim()))); kw.append(box);
+      tr.append(nm, el('td', 'r', fmt(+t.n)), el('td', 'r', `${t.pct}%`), kw);
       return tr;
     }));
-  });
-</script>
+  }
 
-</main>
-<footer class="site-foot">
-  <p>데이터: 국토안전관리원 건설안전사고사례(2025.06.30 기준, 공공데이터포털) 중 건축 공종 20,196건. 토픽·교차표 수치는 팀 최종 분석 노트북의 출력값이고, Cramér's V·조정잔차는 그 교차표에서 계산했습니다. 시계열 및 텍스트 데이터 분석 Team 02.</p>
-</footer>
-<script>window.__dashBoot();</script>
+  function drawResid() {
+    const labels = ST.v === '온도' ? TEMP : HUM;
+    const order = D.topics.map((t) => t.name);
+    const cells = D.cells.filter((c) => c.variable === ST.v);
+    const cols = order.map((n) => ({ label: n.split(/[·(]/)[0].replace(/ 중$/, ''), key: n }));
+    const rows = labels.map((l) => ({ label: short(l), key: l }));
+    const get = (r, c) => cells.find((x) => x.band === r.key && x.topic === c.key);
+    heat('hm-r0', rows, cols, (r, c) => +get(r, c).resid, (v) => (v >= 0 ? '+' : '') + v.toFixed(1), (r, c) => Math.abs(+get(r, c).resid) >= 1.96, (v) => diverge(v, 4));
+    heat('hm-r1', rows, cols, (r, c) => +get(r, c).z_season, (v) => (v >= 0 ? '+' : '') + v.toFixed(1), (r, c) => Math.abs(+get(r, c).z_season) >= 1.96, (v) => diverge(v, 4));
+    const t = D.tests.find((x) => x.variable === ST.v);
+    const before = cells.filter((c) => Math.abs(+c.resid) >= 1.96).length, after = cells.filter((c) => Math.abs(+c.z_season) >= 1.96).length;
+    document.getElementById('t-resid').textContent = `${ST.v === '온도' ? '기온' : '습도'} × 유형: 보정 전 p = ${fmtP(+t.p)}(V = ${(+t.cramers_v).toFixed(3)}) → 같은 연·월 안 순열 p = ${fmtP(+t.p_season)}. |값| ≥ 1.96인 칸이 보정 전 ${before}개에서 계절 보정 후 ${after}개로 줄었습니다. 기온에 따른 유형 차이로 보였던 것은 대부분 계절(공정 시기) 효과입니다.`;
+  }
+
+  function drawCold() {
+    const host = document.getElementById('v-cold');
+    const rows = D.cold_terms.slice(0, 12);
+    const W = sizeOf(host), lab = Math.min(150, W * 0.36), rh = 26, H = rows.length * rh + 30;
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => Math.max(+r.rate, +r.rest_rate)) * 1.15]).range([lab, W - 10]);
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '한파에서 늘어난 단어와 단어쌍');
+    const g = svg.selectAll('g.r').data(rows).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+    g.append('text').attr('x', lab - 8).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').style('font-size', '12.5px')
+      .style('font-weight', (r) => (+r.q < 0.10 ? 700 : 400)).attr('fill', 'var(--ink)').text((r) => r.item);
+    g.append('rect').attr('x', lab).attr('y', 4).attr('height', 8).attr('width', (r) => x(+r.rate) - lab).attr('fill', '#d84a3f');
+    g.append('rect').attr('x', lab).attr('y', 13).attr('height', 8).attr('width', (r) => x(+r.rest_rate) - lab).attr('fill', '#bfc7cf');
+    g.append('text').attr('x', (r) => x(+r.rate) + 4).attr('y', 9).attr('dy', '0.35em').style('font-size', '11px').attr('fill', 'var(--muted)').text((r) => `${r.rate}%`);
+    g.append('rect').attr('width', W).attr('height', rh).attr('fill', 'transparent')
+      .on('pointermove', (ev, r) => tip.show(ev, [r.item, `한파 ${r.rate}% vs 나머지 ${r.rest_rate}%`, `계절 보정 z ${(+r.z).toFixed(2)}, q ${(+r.q).toFixed(3)}`, `주로 속한 유형: ${r.topic}`])).on('pointerleave', () => tip.hide());
+    svg.append('g').attr('transform', `translate(0,${rows.length * rh + 6})`).call(d3.axisBottom(x).ticks(5).tickFormat((v) => `${v}%`).tickSize(0))
+      .call((a) => a.select('.domain').remove()).call((a) => a.selectAll('text').attr('fill', 'var(--muted)').style('font-size', '11px'));
+    const lg = el('div', 'legend'); lg.append(Object.assign(el('span'), {}));
+    lg.replaceChildren(...[['한파(0℃ 이하)', '#d84a3f'], ['같은 달 나머지', '#bfc7cf']].map(([n, c]) => { const s = el('span'); const b = el('b', 'sq'); b.style.background = c; s.append(b, n); return s; }));
+    host.append(lg);
+  }
+
+  function drawCond() {
+    const nameV = { 온도: '기온', 습도: '습도', 날씨: '날씨' };
+    const rows = D.conditions.filter((r) => +r.q < 0.10).sort((a, b) => +b.z - +a.z);
+    document.querySelector('#tb-cond tbody').replaceChildren(...(rows.length ? rows : []).map((r) => {
+      const tr = el('tr');
+      const up = +r.z > 0;
+      const small = +r.n < 200 ? ` (${fmt(+r.n)}건)` : '';
+      tr.append(el('td', null, `${nameV[r.variable]} ${short(r.level)}${small}`), el('td', null, `${r.outcome_name} [${r.kind}]`),
+        el('td', 'r' + (up ? ' hit' : ''), `${(+r.rate).toFixed(1)}%`), el('td', 'r', `${(+r.rest_rate).toFixed(1)}%`),
+        el('td', 'r', (+r.z).toFixed(2)), el('td', 'r', fmtP(+r.q)));
+      return tr;
+    }));
+  }
+
+  function drawNet() {
+    const host = document.getElementById('v-net');
+    const nodes = D.net_nodes.map((n) => ({ ...n, x: +n.x, y: +n.y, s: +n.strength }));
+    const by = new Map(nodes.map((n) => [n.word, n]));
+    const edges = D.net_edges.filter((e) => by.has(e.source) && by.has(e.target));
+    const comms = [...new Set(nodes.map((n) => n.community))].sort();
+    const ccol = (c) => TOPIC_COLORS[comms.indexOf(c) % TOPIC_COLORS.length];
+    const W = sizeOf(host), H = Math.max(380, Math.min(560, W * 0.6)), pad = 34;
+    const sx = d3.scaleLinear().domain(d3.extent(nodes, (n) => n.x)).range([pad, W - pad]);
+    const sy = d3.scaleLinear().domain(d3.extent(nodes, (n) => n.y)).range([H - pad, pad]);
+    const rr = d3.scaleSqrt().domain([0, d3.max(nodes, (n) => n.s)]).range([4, W < 520 ? 15 : 22]);
+    const wmax = d3.max(edges, (e) => +e.weight);
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '사고 원인 단어 의미연결망');
+    const line = svg.append('g').selectAll('line').data(edges).join('line')
+      .attr('x1', (e) => sx(by.get(e.source).x)).attr('y1', (e) => sy(by.get(e.source).y)).attr('x2', (e) => sx(by.get(e.target).x)).attr('y2', (e) => sy(by.get(e.target).y))
+      .attr('stroke', '#b8c1c9').attr('stroke-opacity', 0.75).attr('stroke-width', (e) => 0.7 + 5 * (+e.weight / wmax));
+    const fill = (n) => {
+      if (ST.n === 'comm') return ccol(n.community);
+      if (n.cold_eig_z === '') return '#e3e8ed';
+      return diverge(+n.cold_eig_z, 3);
+    };
+    const g = svg.append('g').selectAll('g').data(nodes).join('g').attr('transform', (n) => `translate(${sx(n.x)},${sy(n.y)})`);
+    g.append('circle').attr('r', (n) => rr(n.s)).attr('fill', fill).attr('stroke', (n) => (ST.n === 'cold' && n.cold_eig_q !== '' && +n.cold_eig_q < 0.05 ? '#1f2a33' : '#fff')).attr('stroke-width', (n) => (ST.n === 'cold' && n.cold_eig_q !== '' && +n.cold_eig_q < 0.05 ? 2.5 : 1.5));
+    g.append('text').attr('text-anchor', 'middle').attr('dy', (n) => `${-rr(n.s) - 4}px`).style('font-size', '11.5px').attr('fill', 'var(--ink)')
+      .style('paint-order', 'stroke').attr('stroke', 'rgba(255,255,255,0.9)').attr('stroke-width', 3).text((n) => n.word);
+    g.on('pointermove', (ev, n) => {
+      const nb = new Set([n.word]); edges.forEach((e) => { if (e.source === n.word) nb.add(e.target); if (e.target === n.word) nb.add(e.source); });
+      g.style('opacity', (m) => (nb.has(m.word) ? 1 : 0.25)); line.style('opacity', (e) => (e.source === n.word || e.target === n.word ? 1 : 0.12));
+      tip.show(ev, [n.word, `${n.community} · ${n.community_topic}`, `문서빈도 ${fmt(+n.df)} · 가중 연결강도 ${fmt(n.s)}`, `매개 중심성 ${(+n.betweenness).toFixed(3)}`,
+        n.cold_eig_z !== '' ? `한파 고유벡터 중심성 z ${(+n.cold_eig_z).toFixed(2)} (q ${(+n.cold_eig_q).toFixed(3)})` : '한파 비교 대상 아님']);
+    }).on('pointerleave', () => { g.style('opacity', 1); line.style('opacity', 1); tip.hide(); });
+    const lg = document.getElementById('l-net');
+    if (ST.n === 'comm') {
+      const name = new Map(nodes.map((n) => [n.community, n.community_topic]));
+      lg.replaceChildren(...comms.map((c) => { const s = el('span'); const b = el('b', 'sq'); b.style.background = ccol(c); s.append(b, `${c} ${name.get(c)}`); return s; }));
+    } else {
+      lg.replaceChildren(...[['한파에서 중심성 높아짐', diverge(3, 3)], ['낮아짐', diverge(-3, 3)], ['비교 대상 아님', '#e3e8ed']].map(([n, c]) => { const s = el('span'); const b = el('b', 'sq'); b.style.background = c; s.append(b, n); return s; }), el('span', null, '진한 테두리 = q < 0.05'));
+    }
+  }
+
+  function drawLink() {
+    const host = document.getElementById('v-link');
+    const rows = D.link;
+    const parts = [['tailored', '맞춤 대책 포함', '#0b5f63'], ['generic_only', '일반 대책만(교육·주의 등)', '#74cdc2'], ['none', '둘 다 없음', '#d5dbe1']];
+    const W = sizeOf(host), lab = Math.min(150, W * 0.34), rh = 44, H = rows.length * rh + 6;
+    const x = d3.scaleLinear().domain([0, 100]).range([lab, W - 4]);
+    host.replaceChildren();
+    const tip = tipFor(host);
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '한파 사고 유형별 재발방지대책 맞춤 여부');
+    const g = svg.selectAll('g').data(rows).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+    g.append('text').attr('x', lab - 8).attr('y', rh / 2 - 6).attr('text-anchor', 'end').style('font-size', '13px').attr('fill', 'var(--ink)').text((r) => r.type);
+    g.append('text').attr('x', lab - 8).attr('y', rh / 2 + 10).attr('text-anchor', 'end').style('font-size', '11px').attr('fill', 'var(--muted)').text((r) => `${fmt(+r.n)}건`);
+    g.each(function (r) {
+      let acc = 0;
+      parts.forEach(([k, n, c]) => {
+        const v = +r[k];
+        d3.select(this).append('rect').attr('x', x(acc)).attr('width', Math.max(0, x(acc + v) - x(acc) - 1)).attr('y', 7).attr('height', rh - 14).attr('fill', c)
+          .on('pointermove', (ev) => tip.show(ev, [r.type, `${n}: ${v.toFixed(1)}%`])).on('pointerleave', () => tip.hide());
+        if (x(acc + v) - x(acc) > 36) d3.select(this).append('text').attr('x', (x(acc) + x(acc + v)) / 2).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'middle')
+          .style('font-size', '12px').style('font-weight', 700).attr('fill', k === 'tailored' ? '#fff' : 'var(--ink)').style('pointer-events', 'none').text(`${Math.round(v)}%`);
+        acc += v;
+      });
+    });
+    document.getElementById('l-link').replaceChildren(...parts.map(([, n, c]) => { const s = el('span'); const b = el('b', 'sq'); b.style.background = c; s.append(b, n); return s; }));
+  }
+
+  function drawWords() {
+    const bands = Object.keys(D.tfidf[0]).filter((k) => k !== 'rank');
+    document.querySelector('#tb-tfidf tbody').replaceChildren(...bands.map((b) => {
+      const tr = el('tr'); const td = el('td'); const box = el('div', 'kw');
+      D.tfidf.slice(0, 8).forEach((r) => box.append(el('span', null, r[b])));
+      td.append(box); tr.append(el('td', null, short(b)), td); return tr;
+    }));
+    const cols = Object.keys(D.w2v[0]).filter((k) => k !== 'rank');
+    const head = el('tr'); head.append(el('th', null, '순위'), ...cols.map((c) => el('th', null, `'${c}'의 이웃`)));
+    document.querySelector('#tb-w2v thead').replaceChildren(head);
+    document.querySelector('#tb-w2v tbody').replaceChildren(...D.w2v.slice(0, 5).map((r) => { const tr = el('tr'); tr.append(el('td', 'r', r.rank), ...cols.map((c) => el('td', null, r[c]))); return tr; }));
+  }
+
+  function drawAll() {
+    [['hm-cos-t', drawCos], ['v-k', drawK], ['tb-topics', drawTopics], ['hm-r0', drawResid], ['v-cold', drawCold], ['tb-cond', drawCond], ['v-net', drawNet], ['v-link', drawLink], ['tb-tfidf', drawWords]]
+      .forEach(([id, fn]) => { try { fn(); } catch (e) { console.error(id, e); fail(id, '이 부분을 그리지 못했습니다. data/ 폴더의 CSV를 확인하세요.'); } });
+  }
+
+  document.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => {
+    ST.v = b.dataset.v; document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); drawResid();
+  }));
+  document.querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => {
+    ST.n = b.dataset.n; document.querySelectorAll('[data-n]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); drawNet();
+  }));
+
+  loadAll(['summary', 'coherence', 'topics', 'tests', 'cells', 'cosine', 'cold_terms', 'conditions', 'net_nodes', 'net_edges', 'link', 'tfidf', 'w2v'])
+    .then((data) => { D = data; drawAll(); onResize(document.querySelector('main'), drawAll); })
+    .catch(loadFailed);
+</script>
 </body>
 </html>
