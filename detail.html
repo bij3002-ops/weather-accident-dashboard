@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>상세 분석 · 건축 사고 원인 텍스트마이닝</title>
-<meta name="description" content="수정본 노트북의 절별 결과: 서술 차이, 토픽, 계절 보정 검정, 한파 심층, 의미연결망, 정형 교차검증">
+<meta name="description" content="수정본 노트북의 절별 결과: 서술 차이, 토픽, 연·월 층화 검정, 한파 심층, 의미연결망, 정형 교차검증">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -29,7 +29,7 @@
 <main class="grid-two">
   <section class="card wide" id="s-cos">
     <h2>구간 간 사고 서술 차이 (4절)</h2>
-    <p class="note">같은 수의 사고를 뽑아 구간별 평균 TF-IDF 벡터의 코사인 거리를 재고, 라벨을 섞었을 때의 거리(우연 기준선)로 나눈 배율입니다. 1보다 크면 우연보다 서술이 다르고, * 는 p &lt; 0.05입니다.</p>
+    <p class="note">같은 수의 사고를 뽑아 구간별 평균 TF-IDF 벡터의 코사인 거리를 재고, 라벨을 섞었을 때의 거리(기대 거리)로 나눈 관측 대 기대 비(O/E)입니다. 1보다 크면 우연보다 서술이 다르고, * 는 p &lt; 0.05입니다.</p>
     <div class="pair"><div class="scroll"><h3>기온 구간</h3><div class="hm" id="hm-cos-t"></div></div><div class="scroll"><h3>습도 구간</h3><div class="hm" id="hm-cos-h"></div></div></div>
     <p class="takeaway" id="t-cos"></p>
   </section>
@@ -49,28 +49,28 @@
   </section>
 
   <section class="card wide" id="s-resid">
-    <h2>기온 × 유형: 보정 전 vs 계절 보정 (6절)</h2>
-    <p class="note">왼쪽은 일반 조정잔차, 오른쪽은 같은 연·월 안에서만 비교한 계절 보정 z입니다. 굵은 테두리는 |값| ≥ 1.96입니다.</p>
+    <h2>기온 × 유형: 층화 전 vs 연·월 층화 (6절)</h2>
+    <p class="note">왼쪽은 층화 전 조정된 잔차, 오른쪽은 같은 연·월 안에서만 비교한 연·월 층화 z입니다. 굵은 테두리는 |값| ≥ 1.96입니다.</p>
     <div class="seg" role="group" aria-label="변수"><button type="button" data-v="온도" aria-pressed="true">기온</button><button type="button" data-v="습도" aria-pressed="false">습도</button></div>
-    <div class="pair"><div class="scroll"><h3>보정 전 조정잔차</h3><div class="hm" id="hm-r0"></div></div><div class="scroll"><h3>계절(연·월) 보정 z</h3><div class="hm" id="hm-r1"></div></div></div>
+    <div class="pair"><div class="scroll"><h3>층화 전 조정된 잔차</h3><div class="hm" id="hm-r0"></div></div><div class="scroll"><h3>연·월 층화 z</h3><div class="hm" id="hm-r1"></div></div></div>
     <p class="takeaway" id="t-resid"></p>
   </section>
 
   <section class="card" id="s-cold">
-    <h2>한파에서 늘어난 단어·단어쌍 (7-3절)</h2>
-    <p class="note">한파 사고와 같은 연·월의 나머지 사고를 비교한 계절 보정 z 상위. 굵은 이름은 BH q &lt; 0.10입니다.</p>
+    <h2>한파에서 늘어난 단어·단어 쌍 (7-3절)</h2>
+    <p class="note">한파 사고와 같은 연·월의 나머지 사고를 비교한 연·월 층화 z 상위. 굵은 이름은 BH q &lt; 0.10입니다.</p>
     <div class="viz" id="v-cold" style="min-height: 320px"></div>
   </section>
 
   <section class="card" id="s-cond">
     <h2>기상 조건별 사고 특징 (9-2절 + 추가)</h2>
-    <p class="note">각 조건의 사고를 같은 연·월의 나머지 사고와 비교했습니다(계절 보정 z, 변수별 BH q). q &lt; 0.10인 항목만 표시합니다. 날씨·습도와 저온~고온 구간은 수정본과 같은 전처리로 추가 계산했습니다.</p>
+    <p class="note">각 조건의 사고를 같은 연·월의 나머지 사고와 비교했습니다(연·월 층화 z, 변수별 BH q). q &lt; 0.10인 항목만 표시합니다. 날씨·습도와 저온~고온 구간은 수정본과 같은 전처리로 추가 계산했습니다.</p>
     <div class="scroll"><table class="t" id="tb-cond"><thead><tr><th>조건</th><th>사고 특징</th><th class="r">해당 조건</th><th class="r">나머지</th><th class="r">z</th><th class="r">q</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section class="card wide" id="s-net">
     <h2>의미연결망 (7-2절, 7-4절)</h2>
-    <p class="note">동시출현 15건 이상인 단어쌍에서 disparity 필터(α = 0.05)로 남긴 백본의 가장 큰 연결 요소입니다. 원 크기는 가중 연결강도이고, 색은 Louvain 커뮤니티입니다. '한파 중심성'을 고르면 같은 달 대조군 200회와 비교한 한파 네트워크의 고유벡터 중심성 z로 칠합니다.</p>
+    <p class="note">동시출현 15건 이상인 단어 쌍에서 disparity 필터(α = 0.05)로 남긴 백본의 가장 큰 연결 요소입니다. 원 크기는 연결 강도이고, 색은 Louvain 커뮤니티입니다. '한파 중심성'을 고르면 같은 연·월 비교집단 200회와 비교한 한파 네트워크의 고유벡터 중심성 z로 칠합니다.</p>
     <div class="seg" role="group" aria-label="색 기준"><button type="button" data-n="comm" aria-pressed="true">커뮤니티</button><button type="button" data-n="cold" aria-pressed="false">한파 중심성</button></div>
     <div class="viz" id="v-net" style="min-height: 460px"></div>
     <div class="legend" id="l-net"></div>
@@ -189,7 +189,7 @@
     heat('hm-r1', rows, cols, (r, c) => +get(r, c).z_season, (v) => (v >= 0 ? '+' : '') + v.toFixed(1), (r, c) => Math.abs(+get(r, c).z_season) >= 1.96, (v) => diverge(v, 4));
     const t = D.tests.find((x) => x.variable === ST.v);
     const before = cells.filter((c) => Math.abs(+c.resid) >= 1.96).length, after = cells.filter((c) => Math.abs(+c.z_season) >= 1.96).length;
-    document.getElementById('t-resid').textContent = `${ST.v === '온도' ? '기온' : '습도'} × 유형: 보정 전 p = ${fmtP(+t.p)}(V = ${(+t.cramers_v).toFixed(3)}) → 같은 연·월 안 순열 p = ${fmtP(+t.p_season)}. |값| ≥ 1.96인 칸이 보정 전 ${before}개에서 계절 보정 후 ${after}개로 줄었습니다. 기온에 따른 유형 차이로 보였던 것은 대부분 계절(공정 시기) 효과입니다.`;
+    document.getElementById('t-resid').textContent = `${ST.v === '온도' ? '기온' : '습도'} × 유형: 층화 전 p = ${fmtP(+t.p)}(V = ${(+t.cramers_v).toFixed(3)}) → 연·월 층화 순열 p = ${fmtP(+t.p_season)}. |값| ≥ 1.96인 칸이 층화 전 ${before}개에서 연·월 층화 후 ${after}개로 줄었습니다. 기온에 따른 유형 차이로 보였던 것은 대부분 계절(공정 시기) 효과입니다.`;
   }
 
   function drawCold() {
@@ -199,7 +199,7 @@
     const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => Math.max(+r.rate, +r.rest_rate)) * 1.15]).range([lab, W - 10]);
     host.replaceChildren();
     const tip = tipFor(host);
-    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '한파에서 늘어난 단어와 단어쌍');
+    const svg = d3.select(host).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img').attr('aria-label', '한파에서 늘어난 단어와 단어 쌍');
     const g = svg.selectAll('g.r').data(rows).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
     g.append('text').attr('x', lab - 8).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').style('font-size', '12.5px')
       .style('font-weight', (r) => (+r.q < 0.10 ? 700 : 400)).attr('fill', 'var(--ink)').text((r) => r.item);
@@ -207,11 +207,11 @@
     g.append('rect').attr('x', lab).attr('y', 13).attr('height', 8).attr('width', (r) => x(+r.rest_rate) - lab).attr('fill', '#bfc7cf');
     g.append('text').attr('x', (r) => x(+r.rate) + 4).attr('y', 9).attr('dy', '0.35em').style('font-size', '11px').attr('fill', 'var(--muted)').text((r) => `${r.rate}%`);
     g.append('rect').attr('width', W).attr('height', rh).attr('fill', 'transparent')
-      .on('pointermove', (ev, r) => tip.show(ev, [r.item, `한파 ${r.rate}% vs 나머지 ${r.rest_rate}%`, `계절 보정 z ${(+r.z).toFixed(2)}, q ${(+r.q).toFixed(3)}`, `주로 속한 유형: ${r.topic}`])).on('pointerleave', () => tip.hide());
+      .on('pointermove', (ev, r) => tip.show(ev, [r.item, `한파 ${r.rate}% vs 나머지 ${r.rest_rate}%`, `연·월 층화 z ${(+r.z).toFixed(2)}, q ${(+r.q).toFixed(3)}`, `주로 속한 유형: ${r.topic}`])).on('pointerleave', () => tip.hide());
     svg.append('g').attr('transform', `translate(0,${rows.length * rh + 6})`).call(d3.axisBottom(x).ticks(5).tickFormat((v) => `${v}%`).tickSize(0))
       .call((a) => a.select('.domain').remove()).call((a) => a.selectAll('text').attr('fill', 'var(--muted)').style('font-size', '11px'));
     const lg = el('div', 'legend'); lg.append(Object.assign(el('span'), {}));
-    lg.replaceChildren(...[['한파(0℃ 이하)', '#d84a3f'], ['같은 달 나머지', '#bfc7cf']].map(([n, c]) => { const s = el('span'); const b = el('b', 'sq'); b.style.background = c; s.append(b, n); return s; }));
+    lg.replaceChildren(...[['한파(0℃ 이하)', '#d84a3f'], ['같은 연·월 나머지', '#bfc7cf']].map(([n, c]) => { const s = el('span'); const b = el('b', 'sq'); b.style.background = c; s.append(b, n); return s; }));
     host.append(lg);
   }
 
@@ -259,7 +259,7 @@
     g.on('pointermove', (ev, n) => {
       const nb = new Set([n.word]); edges.forEach((e) => { if (e.source === n.word) nb.add(e.target); if (e.target === n.word) nb.add(e.source); });
       g.style('opacity', (m) => (nb.has(m.word) ? 1 : 0.25)); line.style('opacity', (e) => (e.source === n.word || e.target === n.word ? 1 : 0.12));
-      tip.show(ev, [n.word, `${n.community} · ${n.community_topic}`, `문서빈도 ${fmt(+n.df)} · 가중 연결강도 ${fmt(n.s)}`, `매개 중심성 ${(+n.betweenness).toFixed(3)}`,
+      tip.show(ev, [n.word, `${n.community} · ${n.community_topic}`, `문서빈도 ${fmt(+n.df)} · 연결 강도 ${fmt(n.s)}`, `매개 중심성 ${(+n.betweenness).toFixed(3)}`,
         n.cold_eig_z !== '' ? `한파 고유벡터 중심성 z ${(+n.cold_eig_z).toFixed(2)} (q ${(+n.cold_eig_q).toFixed(3)})` : '한파 비교 대상 아님']);
     }).on('pointerleave', () => { g.style('opacity', 1); line.style('opacity', 1); tip.hide(); });
     const lg = document.getElementById('l-net');

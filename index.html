@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>건축 사고 원인 텍스트마이닝 대시보드</title>
-<meta name="description" content="건설안전사고 서술형 원인 텍스트의 LDA 토픽과 기온·습도·날씨 교차분석 대시보드 (계절 보정)">
+<meta name="description" content="건설안전사고 서술형 원인 텍스트의 LDA 토픽과 기온·습도·날씨 교차분석 대시보드 (연·월 층화)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -18,7 +18,7 @@
 <main class="grid-main">
   <section class="card" id="check" aria-label="현장 조건별 안전 점검">
     <h2>오늘 현장 조건으로 안전 점검 항목 보기</h2>
-    <p class="note">기온·습도·날씨를 넣으면, 같은 달의 사고와 비교(계절 보정)했을 때도 그 조건에서 더 많이 나타난 사고 특징을 찾아 점검 항목으로 보여 줍니다.</p>
+    <p class="note">기온·습도·날씨를 넣으면, 같은 연·월의 사고와 비교(연·월 층화)했을 때도 그 조건에서 더 많이 나타난 사고 특징을 찾아 점검 항목으로 보여 줍니다.</p>
     <div class="ck">
       <div class="ck-in">
         <label class="rng" for="in-temp"><span>기온</span><b id="o-temp">—</b>
@@ -34,9 +34,9 @@
         <p class="ck-foot" id="o-foot"></p>
         <details class="ck-rule">
           <summary>판정 기준과 한계</summary>
-          <p>근거는 수정본 노트북과 같은 방식으로 계산했습니다. 고른 기온 구간·습도 구간·날씨의 사고를 같은 연·월의 다른 사고와 비교한 계절 보정 z와 BH 보정 q를 씁니다. 대상은 결빙·빙판 언급, 화상 언급, 넘어짐(미끄러짐), 화재, 사망입니다. 한파는 노트북 7-3절의 단어·단어쌍 결과(BH q &lt; 0.10)도 씁니다.</p>
+          <p>근거는 수정본 노트북과 같은 방식으로 계산했습니다. 고른 기온 구간·습도 구간·날씨의 사고를 같은 연·월의 다른 사고와 비교한 연·월 층화 z와 BH 보정 q를 씁니다. 대상은 결빙·빙판 언급, 화상 언급, 넘어짐(미끄러짐), 화재, 사망입니다. 한파는 노트북 7-3절의 단어·단어 쌍 결과(BH q &lt; 0.10)도 씁니다.</p>
           <p>중점 점검: 사고 200건 이상인 조건에서 q &lt; 0.05로 늘어난 근거가 있을 때. 주의: q &lt; 0.10 근거가 있거나, 사고 수가 적은 조건(강설 111건, 안개 103건, 강풍 27건 등)에서만 유의할 때, 또는 3℃ 단위 온도 반응곡선에서 전체 평균의 2배 이상일 때(검정 아님). 평소 수준: 둘 다 아닐 때.</p>
-          <p>원인 유형(LDA 토픽) 구성 자체는 계절 보정 후 기온·습도에 따라 유의하게 다르지 않았습니다. 그래서 점검 항목은 토픽이 아니라 계절 보정 후에도 남은 단어·정형 변수 차이를 근거로 합니다. 점검 문구는 예시이며 법정 점검표를 대신하지 않고, 사고 확률을 예측한 값도 아닙니다.</p>
+          <p>원인 유형(LDA 토픽) 구성 자체는 연·월 층화 후 기온·습도에 따라 유의하게 다르지 않았습니다. 그래서 점검 항목은 토픽이 아니라 연·월 층화 후에도 남은 단어·정형 변수 차이를 근거로 합니다. 점검 문구는 예시이며 법정 점검표를 대신하지 않고, 사고 확률을 예측한 값도 아닙니다.</p>
         </details>
       </div>
     </div>
@@ -50,7 +50,7 @@
 
   <section class="card" id="bars">
     <h2>기온 구간별 원인 구성</h2>
-    <p class="note">구간마다 사고를 100%로 놓은 토픽 비율. 계절 보정 후 구간 간 차이는 유의하지 않습니다.</p>
+    <p class="note">구간마다 사고를 100%로 놓은 토픽 비율. 연·월 층화 후 구간 간 차이는 유의하지 않습니다.</p>
     <div class="viz" id="v-bars" style="min-height: 250px"></div>
     <div class="legend" id="l-bars"></div>
   </section>
@@ -67,7 +67,7 @@
     <div class="figs">
       <div class="lab">분석한 사고 원인 서술</div><div class="big" id="b-n">—</div>
       <div class="lab2">토픽 수 · C_v · 안정성</div><div class="small" id="b-k">—</div>
-      <div class="lab2">기온·습도 × 유형 (계절 보정)</div><div class="small" id="b-sig">—</div>
+      <div class="lab2">기온·습도 × 유형 (연·월 층화)</div><div class="small" id="b-sig">—</div>
     </div>
   </section>
 
@@ -186,13 +186,13 @@
     const level = items.some((i) => i.strong) ? 'critical' : items.length ? 'warn' : 'normal';
     const st = document.getElementById('o-status');
     st.className = `ck-status ${level}`;
-    const why = level === 'critical' ? '같은 달 사고와 비교해도 이 조건에서 뚜렷하게 늘어난 사고 특징이 있습니다. 아래 항목을 먼저 확인하세요.'
+    const why = level === 'critical' ? '같은 연·월 사고와 비교해도 이 조건에서 뚜렷하게 늘어난 사고 특징이 있습니다. 아래 항목을 먼저 확인하세요.'
       : level === 'warn' ? '늘어난 특징이 있지만, 사고 수가 적은 조건이거나 검정이 아닌 경향입니다.'
-      : '같은 달 사고와 비교했을 때 이 조건에서 두드러지게 늘어난 사고 특징이 없습니다. 기본 안전수칙을 지키면 됩니다.';
+      : '같은 연·월 사고와 비교했을 때 이 조건에서 두드러지게 늘어난 사고 특징이 없습니다. 기본 안전수칙을 지키면 됩니다.';
     st.replaceChildren(el('span', 'lv', { critical: '중점 점검', warn: '주의', normal: '평소 수준' }[level]), el('span', 'why', why));
 
     const cards = document.getElementById('o-cards');
-    if (!items.length) cards.replaceChildren(el('p', 'ck-empty', '이 조건에서 계절 보정 후 늘어난 사고 특징이 없습니다.'));
+    if (!items.length) cards.replaceChildren(el('p', 'ck-empty', '이 조건에서 연·월 층화 후 늘어난 사고 특징이 없습니다.'));
     else cards.replaceChildren(...items.map((it) => {
       const c = CFG.checks[it.key];
       const card = el('div', 'ckc');
@@ -209,7 +209,7 @@
     }));
     const foot = [];
     const tT = D.tests.find((t) => t.variable === '온도'), tH = D.tests.find((t) => t.variable === '습도');
-    foot.push(`원인 유형(토픽) 구성은 계절 보정 후 기온(p = ${(+tT.p_season).toFixed(3)})·습도(p = ${(+tH.p_season).toFixed(3)})에 따라 유의하게 다르지 않아, 토픽 대신 위 사고 특징을 근거로 했습니다.`);
+    foot.push(`원인 유형(토픽) 구성은 연·월 층화 후 기온(p = ${(+tT.p_season).toFixed(3)})·습도(p = ${(+tH.p_season).toFixed(3)})에 따라 유의하게 다르지 않아, 토픽 대신 위 사고 특징을 근거로 했습니다.`);
     if (items.some((i) => i.key === 'ice' || i.key === 'burn')) {
       const ice = D.link.find((r) => r.type.startsWith('결빙')), fire = D.link.find((r) => r.type.startsWith('화기'));
       if (ice && fire) foot.push(`참고: 한파 결빙형 사고 ${ice.n}건 중 재발방지대책에 결빙 맞춤 대책을 적은 사고는 ${(+ice.tailored).toFixed(0)}%, 화기형 ${fire.n}건 중 화기 맞춤 대책은 ${(+fire.tailored).toFixed(0)}%였습니다.`);
@@ -236,10 +236,10 @@
     const tiles = [
       ['g1', '분석한 사고', `${fmt(+S('n_docs'))}건`, `건축 공종 ${S('period')}`, 'doc'],
       ['g2', '원인 유형 (LDA)', `${S('k')}개`, `C_v ${(+S('cv')).toFixed(3)} · 시드 간 안정성 ${(+S('stability')).toFixed(3)}`, 'layers'],
-      ['g3', '온도 × 유형 p', `${fmtP(+tT.p)} → ${fmtP(+tT.p_season)}`, '보정 전 → 계절(연·월) 보정 후', 'therm'],
-      ['g4', '습도 × 유형 p', `${fmtP(+tH.p)} → ${fmtP(+tH.p_season)}`, '보정 전 → 계절(연·월) 보정 후', 'drop'],
-      ['g5', '한파 결빙·빙판 언급', `${(+ice.rate).toFixed(1)}%`, `나머지 ${(+ice.rest_rate).toFixed(1)}% · 계절 보정 z ${(+ice.z).toFixed(1)}`, 'snow'],
-      ['g6', '한파 넘어짐(미끄러짐)', `${(+slip.rate).toFixed(1)}%`, `나머지 ${(+slip.rest_rate).toFixed(1)}% · 계절 보정 z ${(+slip.z).toFixed(1)}`, 'walk'],
+      ['g3', '온도 × 유형 p', `${fmtP(+tT.p)} → ${fmtP(+tT.p_season)}`, '층화 전 → 연·월 층화 후', 'therm'],
+      ['g4', '습도 × 유형 p', `${fmtP(+tH.p)} → ${fmtP(+tH.p_season)}`, '층화 전 → 연·월 층화 후', 'drop'],
+      ['g5', '한파 결빙·빙판 언급', `${(+ice.rate).toFixed(1)}%`, `나머지 ${(+ice.rest_rate).toFixed(1)}% · 연·월 층화 z ${(+ice.z).toFixed(1)}`, 'snow'],
+      ['g6', '한파 넘어짐(미끄러짐)', `${(+slip.rate).toFixed(1)}%`, `나머지 ${(+slip.rest_rate).toFixed(1)}% · 연·월 층화 z ${(+slip.z).toFixed(1)}`, 'walk'],
     ];
     document.getElementById('tiles').replaceChildren(...tiles.map(([g, t, v, s, ic]) => {
       const d = el('div', `tile ${g}`);
@@ -301,7 +301,7 @@
     s.filter((d) => x(d.x1) - x(d.x0) > 34).append('text').attr('x', (d) => (x(d.x0) + x(d.x1)) / 2).attr('y', rh / 2).attr('dy', '0.35em').attr('text-anchor', 'middle')
       .attr('fill', '#fff').style('font-size', '12px').style('font-weight', 700).text((d) => `${Math.round(d.v * 100)}%`);
     s.on('pointermove', (ev, d) => tip.show(ev, [`${d.row.b} · ${d.t.name}`, `${(d.v * 100).toFixed(1)}% (${fmt(+d.c.obs)}건 / ${fmt(d.row.n)}건)`,
-      `보정 전 조정잔차 ${(+d.c.resid).toFixed(2)} → 계절 보정 z ${(+d.c.z_season).toFixed(2)}`])).on('pointerleave', () => tip.hide());
+      `층화 전 조정된 잔차 ${(+d.c.resid).toFixed(2)} → 연·월 층화 z ${(+d.c.z_season).toFixed(2)}`])).on('pointerleave', () => tip.hide());
     document.getElementById('l-bars').replaceChildren(...ts.map((t, i) => { const sp = el('span'); const b = el('b', 'sq'); b.style.background = topicColor(i); sp.append(b, t.name); return sp; }));
   }
 
